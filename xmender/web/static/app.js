@@ -637,16 +637,29 @@ function mailCard(m, st) {
       toggle.setAttribute('aria-expanded', String(now));
       toggle.title = now ? 'Hide content' : 'Show content';
       toggle.setAttribute('aria-label', toggle.title);
+      syncChips();
     } }, icon(ICONS.chevron)) : null;
-  return h('div', { class: 'card mail', tabindex: '0', dataset: { id: m.id },
-    onclick: (e) => { if (!e.target.closest('pre, .snippet')) log.classList.toggle('hidden'); },
-    onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) log.classList.toggle('hidden'); } },
+  // Collapsed, only runs that reached an agent or ran an action get a chip;
+  // opening the content or the run log shows every run's chip.
+  const chips = h('div', { class: 'chips' }, m.runs.map((r) =>
+    h('span', { class: `chip ${STATUS_CHIP[r.status] || ''}${r.notable ? '' : ' extra'}` }, `${r.task_name}: ${r.status}`)));
+  const syncChips = () => {
+    const all = mailCardOpen(card);
+    card.classList.toggle('all-runs', all);
+    chips.classList.toggle('hidden', !all && !m.runs.some((r) => r.notable));
+  };
+  const toggleLog = () => { log.classList.toggle('hidden'); syncChips(); };
+  const card = h('div', { class: 'card mail', tabindex: '0', dataset: { id: m.id },
+    onclick: (e) => { if (!e.target.closest('pre, .snippet')) toggleLog(); },
+    onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) toggleLog(); } },
   h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, m.subject || '(no subject)'),
     h('div', { class: 'mail-meta' }, h('span', { class: 'card-sub', dataset: { ts: m.created_at || '' } }, fmtTime(m.created_at)), toggle)),
   h('div', { class: 'card-sub' }, m.sender),
   snippet,
-  h('div', { class: 'chips' }, m.runs.map((r) => h('span', { class: `chip ${STATUS_CHIP[r.status] || ''}` }, `${r.task_name}: ${r.status}`))),
+  chips,
   log);
+  syncChips();
+  return card;
 }
 
 // ── Integrations ────────────────────────────────────────────────────────────

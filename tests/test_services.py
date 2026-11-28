@@ -932,3 +932,15 @@ def test_chain_renames_swap():
     assert out[0]["when"]["step"] == "b"
     assert out[0]["config"] == {"body": "{{b.x}} {{ a.y }} {{email.subject}}", "list": ["{{b.z}}"]}
     assert steps[0]["when"]["step"] == "a"  # input untouched
+
+
+def test_dashboard_notable_runs():
+    from xmender.api.dashboard import _notable
+
+    assert not _notable(None)
+    assert not _notable([{"step": 1, "type": "filter_builtin", "outcome": "stop"}])
+    assert not _notable([{"step": 0, "type": "chain", "outcome": "pass"},
+                         {"step": 1, "type": "classify_agent", "outcome": "skip"}])
+    assert _notable([{"step": 1, "type": "filter_agent", "outcome": "stop"}])
+    assert _notable([{"step": 1, "type": "extract_agent", "outcome": "error"}])
+    assert _notable([{"step": 1, "type": "template_post", "outcome": "sent"}])

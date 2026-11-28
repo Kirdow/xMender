@@ -16,6 +16,7 @@ from ..db import get_db
 from ..masking import mask_email
 from ..models import Email, Integration, TaskRun, User, as_utc, utcnow
 from ..services import llm, timewindow, usage
+from ..services.steps import REGISTRY
 from ..services.accounts import anthropic_key
 from ..services.poller import poller
 from .deps import current_user, user_dict
@@ -44,6 +45,15 @@ def status(db: Session = Depends(get_db), user: User = Depends(current_user)):
     }
 
 
+def _notable(log: list | None) -> bool:
+    """True if the run reached an agent step (any LLM step) or ran an action."""
+    for s in log or []:
+        d = REGISTRY.get(s.get("type"))
+        if d and s.get("outcome") != "skip" and (d.uses_llm or d.group in ("agent", "action")):
+            return True
+    return False
+
+
 @router.get("/emails")
 def emails(
     limit: int = Query(50, ge=1, le=200),
@@ -61,7 +71,8 @@ def emails(
             select(TaskRun).where(TaskRun.email_id.in_([e.id for e in rows])).order_by(TaskRun.id)
         ):
             runs.setdefault(r.email_id, []).append(
-                {"id": r.id, "task_id": r.task_id, "task_name": r.task_name, "status": r.status, "log": r.log}
+                {"id": r.id, "task_id": r.task_id, "task_name": r.task_name, "status": r.status,
+                 "notable": _notable(r.log), "log": r.log}
             )
     return {
         "emails": [

@@ -36,10 +36,10 @@ The marks clear by themselves once you are looking: after the page has had focus
 
 ## Recent activity {#recent-activity}
 
-The 50 most recent emails xMender processed, newest first, kept up to date while the page is open (see [Live updates](#activity/live)). Each card shows the subject, when it was processed, the sender and one chip per task that ran: `Task name: result`.
+The 50 most recent emails xMender processed, newest first, kept up to date while the page is open (see [Live updates](#activity/live)). Each card shows the subject, when it was processed, the sender and a chip per task, `Task name: result`, for the tasks that did real work: those that reached an agent step (any step marked *(Agent)*, including **Filter (Agent)**) or ran an action, whatever their result. Tasks that ended earlier, for example at a filter that did not match, get no chip while the card is closed.
 
-- **Click a card** to open the run log of every task for that email.
-- The **arrow** button shows the start of the email's text.
+- **Click a card** to open the run log of every task for that email. The card then shows a chip for every task that ran.
+- The **arrow** button shows the start of the email's text, and also a chip for every task that ran.
 - *No task ran on this email* means no enabled task existed for that inbox when the email arrived.
 
 Deleted tasks keep their runs here under the name they had.
