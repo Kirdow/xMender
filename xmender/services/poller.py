@@ -96,6 +96,7 @@ def _process_message(
             recipients=mail.to,
             subject=mail.subject,
             snippet=mail.snippet(),
+            category=mail.category,
             sent_at=mail.date,
         )
         db.add(row)

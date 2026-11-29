@@ -12,7 +12,7 @@ Nothing is sent from your mailbox and nothing in it is changed. xMender only rea
 | Task | A named recipe that belongs to one Gmail inbox. Every new email in that inbox runs through each enabled task. |
 | Step | One part of a task. Steps run top to bottom. There are three kinds: **filters** (aqua), **agents** (lime) and **actions** (pink). |
 | Placeholder | A `{{name.field}}` marker inside a template that is replaced with a value from the email or an earlier step. |
-| Run | One task applied to one email. Every run is listed on the **Dashboard** with what each step did. |
+| Run | One task applied to one email. Every run is listed on the **Inbox** page with what each step did. |
 | Chain | A task set to run only after another task, depending on how that one ended. |
 
 ## Quick start {#quick-start}
@@ -21,7 +21,7 @@ Nothing is sent from your mailbox and nothing in it is changed. xMender only rea
 2. **Connect somewhere to send results**: a [Discord webhook](#integrations/discord) or an [HTTP webhook](#integrations/http-webhooks).
 3. Optional: **add your Anthropic API key** if you want AI steps; see [Anthropic API](#integrations/anthropic). Then pick a **default model** under **Settings**.
 4. **Create a task** under **Tasks**: pick the inbox, add a filter, then an action. See [Tasks](#tasks).
-5. Wait for new mail, or press **Refresh now** on the Dashboard. Open an email there to see what every step did.
+5. Wait for new mail, or press **Refresh now** on the Inbox page. Open an email there to see what every step did.
 
 > [!note]
 > Only mail that arrives **after** an inbox is connected is processed. Mail already in the inbox is never touched.

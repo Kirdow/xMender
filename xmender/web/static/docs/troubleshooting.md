@@ -1,14 +1,14 @@
 # Troubleshooting and FAQ
 
-Start with the **Dashboard**: open the email and read the run log. It shows which step stopped or failed, and why. See [Reading a run log](#activity/run-log).
+Start with the **Inbox**: open the email and read the run log. It shows which step stopped or failed, and why. See [Reading a run log](#activity/run-log).
 
 ## Nothing happens with new mail {#nothing-happens}
 
 - **Only new mail is processed.** Mail that was in the inbox before you connected it is never handled. Send yourself a test email.
-- **Wait for the next check**, or press **Refresh now** on the Dashboard.
+- **Wait for the next check**, or press **Refresh now** on the Inbox page.
 - Is the inbox card red? Then the check fails; see [Gmail errors](#troubleshooting/gmail).
 - Is the task **enabled**, and set to the right **inbox**?
-- Does the email show on the Dashboard with *No task ran on this email*? Then no enabled task existed for that inbox.
+- Does the email show on the Inbox page with *No task ran on this email*? Then no enabled task existed for that inbox.
 - Does it show `stopped`? A filter did not match. Open the run log to see which one and why.
 - Does the task show **needs fixing**? See [Task chains](#chains/auto-update).
 

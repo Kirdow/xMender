@@ -23,7 +23,7 @@
     {
       "title": "Results",
       "sections": [
-        { "id": "activity", "title": "Dashboard and run log", "file": "activity.md" },
+        { "id": "activity", "title": "Dashboard, Inbox and run log", "file": "activity.md" },
         { "id": "usage", "title": "Usage and cost", "file": "usage.md" }
       ]
     },

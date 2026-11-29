@@ -150,6 +150,8 @@ class Email(Base):
     recipients: Mapped[str] = mapped_column(Text, default="")
     subject: Mapped[str] = mapped_column(Text, default="")
     snippet: Mapped[str] = mapped_column(Text, default="")
+    # Gmail inbox tab (gmail.CATEGORIES); None when unknown, shown as Primary.
+    category: Mapped[str | None] = mapped_column(String(16), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True

@@ -227,7 +227,29 @@ button.chip { font-weight: 400; cursor: pointer; background: transparent; }
 .mail .expand svg { width: 16px; height: 16px; display: block; transition: transform 0.15s; }
 .mail .expand[aria-expanded=true] svg { transform: rotate(180deg); }
 .mail .expand[aria-expanded=true] { color: var(--primary); }
-/* Live dashboard: new-mail marks and the "new above" bar. */
+/* Inbox tabs, laid out like Gmail's: equal-width tabs, the active one
+   underlined and tinted in its own colour. */
+.inbox-tabs { display: flex; border-bottom: 1px solid var(--faint); margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+.inbox-tab {
+  --tab: var(--primary);
+  flex: 1 1 0; min-width: 0; max-width: 240px; display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px 12px; color: var(--muted); text-decoration: none; font-size: 0.85rem;
+  border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; white-space: nowrap;
+}
+.inbox-tab svg { width: 18px; height: 18px; flex: none; }
+.inbox-tab span { overflow: hidden; text-overflow: ellipsis; }
+.inbox-tab:hover { background: var(--faint); color: var(--fg); }
+.inbox-tab.active { color: var(--tab); border-bottom-color: var(--tab); font-weight: 600; }
+.inbox-tab.active:hover { color: var(--tab); }
+.tab-promotions { --tab: var(--secondary); }
+.tab-social { --tab: var(--ternary); }
+.tab-updates { --tab: color-mix(in srgb, var(--secondary) 45%, var(--danger)); }
+.tab-forums { --tab: color-mix(in srgb, var(--primary) 50%, var(--ternary)); }
+@media (max-width: 760px) {
+  .inbox-tab { flex: 0 0 auto; padding: 12px; }
+  .inbox-tab:not(.active) span { display: none; }
+}
+/* Live inbox: new-mail marks and the "new above" bar. */
 .main.live { overflow-anchor: none; }
 .live-note { color: var(--muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .live-note.err { color: var(--danger); }

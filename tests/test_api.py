@@ -280,6 +280,14 @@ def test_poller_passes_gmail_labels(admin, monkeypatch):
         seen.append((mail.labels, mail.category)) or pipeline.RunResult("completed", [])))
     poller.poll_integration(gid)
     assert seen and seen[0] == (["\\Inbox"], "promotions")
+    # stored, and the Inbox tabs filter on it; unknown category counts as Primary
+    promo = admin.get("/api/emails?category=promotions").json()["emails"]
+    assert [m["subject"] for m in promo] == ["Sale"] and promo[0]["category"] == "promotions"
+    primary = admin.get("/api/emails?category=primary").json()["emails"]
+    assert primary and "Sale" not in [m["subject"] for m in primary]
+    assert all(m["category"] == "primary" for m in primary)
+    assert admin.get("/api/emails?category=social").json()["emails"] == []
+    assert admin.get("/api/emails?category=spam").status_code == 422
 
 
 def test_task_chains(admin, monkeypatch):

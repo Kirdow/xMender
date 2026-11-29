@@ -39,6 +39,6 @@ Connected Gmail addresses are shown masked (`j*****e@gmail.com`), and the Anthro
 
 ## Deleting your data {#deleting}
 
-- Delete a task: its past runs stay on the Dashboard.
+- Delete a task: its past runs stay on the Inbox page.
 - Delete a Gmail inbox: its processed-mail history and runs are deleted with it.
 - An admin deleting your account removes everything that belongs to it.

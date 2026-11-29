@@ -4,9 +4,9 @@
 
 xMender checks every connected inbox on a fixed schedule: right when the server starts, then every few minutes (5 by default; the server owner sets it). The Dashboard shows the interval on each inbox card, for example `every 5 min`.
 
-**Refresh now** on the Dashboard checks all your inboxes immediately and tells you how many new emails were processed. If a check is already running for an inbox, the new one waits for it to finish.
+**Refresh now** on the Inbox page checks all your inboxes immediately and tells you how many new emails were processed. If a check is already running for an inbox, the new one waits for it to finish.
 
-You do not need to reload the page to see mail from the regular checks: an open Dashboard picks it up within 30 seconds ([Live updates](#activity/live)).
+You do not need to reload the page to see mail from the regular checks: an open Inbox page picks it up within 30 seconds ([Live updates](#activity/live)).
 
 ## Only new mail {#only-new-mail}
 
@@ -25,7 +25,7 @@ Every email is processed once. Checking again, or a restart of the server, never
 1. The email is read without marking it as read. Gmail's own **category** (Primary, Promotions, …) and **labels** are fetched with it.
 2. The email is saved in xMender's activity list.
 3. Every **enabled** task of that inbox runs on it. Tasks that run after another task wait for that task first (see [Task chains](#chains)). Tasks marked **needs fixing** are skipped.
-4. Each task's result is saved as a **run** that you can open on the Dashboard.
+4. Each task's result is saved as a **run** that you can open on the Inbox page.
 
 What xMender reads from each email: sender, recipients (To, Cc), subject, date, the text body (HTML mail is converted to text), attachments, all headers, and the Gmail category and labels.
 

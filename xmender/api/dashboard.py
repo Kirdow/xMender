@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -58,10 +58,15 @@ def _notable(log: list | None) -> bool:
 def emails(
     limit: int = Query(50, ge=1, le=200),
     before_id: int | None = None,
+    category: Literal["primary", "promotions", "social", "updates", "forums"] | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
     q = select(Email).where(Email.user_id == user.id)
+    if category == "primary":  # unknown category (older mail, no Gmail tabs) counts as Primary
+        q = q.where(or_(Email.category == "primary", Email.category.is_(None)))
+    elif category:
+        q = q.where(Email.category == category)
     if before_id:
         q = q.where(Email.id < before_id)
     rows = list(db.scalars(q.order_by(Email.id.desc()).limit(limit)))
@@ -82,6 +87,7 @@ def emails(
                 "sender": e.sender,
                 "subject": e.subject,
                 "snippet": e.snippet,
+                "category": e.category or "primary",
                 "sent_at": as_utc(e.sent_at).isoformat() if e.sent_at else None,
                 "created_at": as_utc(e.created_at).isoformat() if e.created_at else None,
                 "runs": runs.get(e.id, []),

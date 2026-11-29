@@ -40,6 +40,11 @@ function icon(paths) {
 }
 const ICONS = {
   dashboard: ['M3 13h8V3H3z', 'M13 21h8V11h-8z', 'M3 21h8v-6H3z', 'M13 9h8V3h-8z'],
+  inbox: ['M22 12h-6l-2 3h-4l-2-3H2', 'M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z'],
+  tag: ['M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z', 'M7 7h.01'],
+  people: ['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M23 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
+  info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-4', 'M12 8h.01'],
+  forums: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
   tasks: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4 6l1 1 2-2', 'M4 12l1 1 2-2', 'M4 18l1 1 2-2'],
   integrations: ['M8 12h8', 'M6 8a4 4 0 0 0 0 8h2', 'M18 8a4 4 0 0 1 0 8h-2'],
   settings: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.4H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
@@ -228,6 +233,7 @@ window.addEventListener('hashchange', () => { if (S.me) route(); else boot(); })
 
 const ROUTES = [
   { path: 'dashboard', label: 'Dashboard', icon: 'dashboard', view: viewDashboard },
+  { path: 'inbox', label: 'Inbox', icon: 'inbox', view: viewInbox },
   { path: 'tasks', label: 'Tasks', icon: 'tasks', view: viewTasks, perm: 'tasks' },
   { path: 'integrations', label: 'Integrations', icon: 'integrations', view: viewIntegrations, perm: 'integrations' },
   { path: 'usage', label: 'Usage', icon: 'usage', view: viewUsage },
@@ -378,24 +384,99 @@ function renderRegister() {
 const STATUS_CHIP = { completed: 'lime', partial: 'pink', stopped: '', skipped: '', error: 'red' };
 const OUTCOME_CHIP = { pass: 'aqua', 'no-match': 'pink', stop: '', skip: '', sent: 'lime', error: 'red' };
 
-// The open Dashboard reloads its lists in place every DASH_REFRESH_SEC. This
+// The open Dashboard and Inbox reload their lists in place every DASH_REFRESH_SEC. This
 // only re-reads what the server already has; checking mail stays the poller's job.
 const DASH_REFRESH_SEC = 30;
 const NEW_SEEN_AFTER_MS = 12000; // page focused this long counts as "seen"...
 const NEW_LINGER_MS = 5000;      // ...and the "new" marks stay this much longer.
 
 async function viewDashboard(main) {
+  const inboxes = h('div', { class: 'grid-cards' });
+  page(main, 'Dashboard', 'Your connected inboxes. Mail and run logs are under Inbox.', null,
+    h('h2', {}, h('span', { class: 'dot' }), 'Inboxes'), inboxes);
+
+  const inboxCards = new Map(); // inbox id -> { el, sig }
+  let failed = 0;
+
+  async function load() {
+    try {
+      const st = await api('GET', '/api/status');
+      if (!main.isConnected) return;
+      renderInboxes(st);
+      failed = 0;
+    } catch (e) {
+      if (failed++ === 0) toast(e.message, 'err');
+    }
+  }
+
+  function renderInboxes(st) {
+    if (!st.inboxes.length) {
+      inboxCards.clear();
+      if (!inboxes.querySelector(':scope > .empty')) inboxes.replaceChildren(h('div', { class: 'empty' }, 'No Gmail inbox connected yet. ',
+        can('integrations') ? h('a', { href: '#/integrations' }, 'Connect one') : 'Ask an admin for access.'));
+      return;
+    }
+    inboxes.querySelector(':scope > .empty')?.remove();
+    const ids = new Set(st.inboxes.map((i) => i.id));
+    for (const [id, c] of inboxCards) if (!ids.has(id)) { c.el.remove(); inboxCards.delete(id); }
+    let prev = null;
+    for (const i of st.inboxes) {
+      const sig = JSON.stringify([i, st.poll_interval_minutes]);
+      let c = inboxCards.get(i.id);
+      if (!c) {
+        c = { el: inboxCard(i, st.poll_interval_minutes), sig };
+        if (prev) prev.after(c.el); else inboxes.prepend(c.el);
+        inboxCards.set(i.id, c);
+      } else if (c.sig !== sig && !hasSelection(c.el)) {
+        const el = inboxCard(i, st.poll_interval_minutes);
+        c.el.replaceWith(el);
+        c = { el, sig };
+        inboxCards.set(i.id, c);
+      }
+      prev = c.el;
+    }
+  }
+
+  // Reload the cards every DASH_REFRESH_SEC; keep "checked …" ticking in between.
+  let ticks = 0;
+  const timer = setInterval(() => {
+    if (!main.isConnected) { clearInterval(timer); return; }
+    if (++ticks % DASH_REFRESH_SEC === 0) load();
+    for (const el of main.querySelectorAll('[data-ts]')) {
+      const t = (el.dataset.pre || '') + fmtTime(el.dataset.ts || null);
+      if (el.textContent !== t) el.textContent = t;
+    }
+  }, 1000);
+  await load();
+}
+
+// ── Inbox ───────────────────────────────────────────────────────────────────
+
+// Gmail's inbox tabs, in Gmail's order. Mail with no known tab is Primary.
+const INBOX_TABS = [
+  { id: 'primary', label: 'Primary', icon: 'inbox' },
+  { id: 'promotions', label: 'Promotions', icon: 'tag' },
+  { id: 'social', label: 'Social', icon: 'people' },
+  { id: 'updates', label: 'Updates', icon: 'info' },
+  { id: 'forums', label: 'Forums', icon: 'forums' },
+];
+
+function inboxTabs(active) {
+  return h('div', { class: 'inbox-tabs', role: 'tablist', 'aria-label': 'Inbox category' }, INBOX_TABS.map((t) =>
+    h('a', { href: t.id === 'primary' ? '#/inbox' : `#/inbox/${t.id}`, role: 'tab', class: `inbox-tab tab-${t.id}${t.id === active ? ' active' : ''}`,
+      'aria-selected': String(t.id === active), title: t.label }, icon(ICONS[t.icon]), h('span', {}, t.label))));
+}
+
+async function viewInbox(main, rest) {
+  const cat = INBOX_TABS.some((t) => t.id === rest[0]) ? rest[0] : 'primary';
   const refreshBtn = h('button', { class: 'secondary', onclick: () => withBusy(refreshBtn, refresh) }, icon(ICONS.refresh), 'Refresh now');
   const live = h('span', { class: 'live-note', title: 'This page reloads its lists on its own. It does not check mail; Refresh now does.' });
-  const inboxes = h('div', { class: 'grid-cards' });
   const feed = h('div', { class: 'feed' });
   const divider = h('div', { class: 'new-divider', role: 'separator' }, 'new above');
   main.classList.add('live'); // we keep the scroll position ourselves (keepScroll)
-  page(main, 'Dashboard', 'New mail is checked automatically; refresh to check right away.', [live, refreshBtn],
-    h('h2', {}, h('span', { class: 'dot' }), 'Inboxes'), inboxes,
-    h('h2', {}, h('span', { class: 'dot lime' }), 'Recent activity'), feed);
+  page(main, 'Inbox', 'New mail is checked automatically; refresh to check right away.', [live, refreshBtn],
+    inboxTabs(cat), feed);
 
-  const inboxCards = new Map(); // inbox id -> { el, sig }
   const cards = new Map();      // email id -> { el, sig }
   const fresh = new Set();      // email ids marked new
   const baseTitle = document.title.replace(/^\(\d+\) /, '');
@@ -404,9 +485,9 @@ async function viewDashboard(main) {
   function load() {
     if (!loading) loading = (async () => {
       try {
-        const [st, em] = await Promise.all([api('GET', '/api/status'), api('GET', '/api/emails?limit=50')]);
+        const em = await api('GET', `/api/emails?limit=50&category=${cat}`);
         if (!main.isConnected) return;
-        keepScroll(() => { renderInboxes(st); renderFeed(em.emails); });
+        keepScroll(() => renderFeed(em.emails));
         first = false;
         failed = 0;
       } catch (e) {
@@ -453,34 +534,6 @@ async function viewDashboard(main) {
     if (dy) main.scrollTop += dy;
   }
 
-  function renderInboxes(st) {
-    if (!st.inboxes.length) {
-      inboxCards.clear();
-      if (!inboxes.querySelector(':scope > .empty')) inboxes.replaceChildren(h('div', { class: 'empty' }, 'No Gmail inbox connected yet. ',
-        can('integrations') ? h('a', { href: '#/integrations' }, 'Connect one') : 'Ask an admin for access.'));
-      return;
-    }
-    inboxes.querySelector(':scope > .empty')?.remove();
-    const ids = new Set(st.inboxes.map((i) => i.id));
-    for (const [id, c] of inboxCards) if (!ids.has(id)) { c.el.remove(); inboxCards.delete(id); }
-    let prev = null;
-    for (const i of st.inboxes) {
-      const sig = JSON.stringify([i, st.poll_interval_minutes]);
-      let c = inboxCards.get(i.id);
-      if (!c) {
-        c = { el: inboxCard(i, st.poll_interval_minutes), sig };
-        if (prev) prev.after(c.el); else inboxes.prepend(c.el);
-        inboxCards.set(i.id, c);
-      } else if (c.sig !== sig && !hasSelection(c.el)) {
-        const el = inboxCard(i, st.poll_interval_minutes);
-        c.el.replaceWith(el);
-        c = { el, sig };
-        inboxCards.set(i.id, c);
-      }
-      prev = c.el;
-    }
-  }
-
   // Cards are keyed by email id. Unchanged cards are left alone; a changed one
   // (for example its task runs finished) is rebuilt with its open log, content,
   // inner scroll and focus carried over. A card with selected text waits.
@@ -492,7 +545,8 @@ async function viewDashboard(main) {
     }
     if (!cards.size && !list.length) {
       if (!feed.querySelector(':scope > .empty')) feed.replaceChildren(h('div', { class: 'empty' },
-        'No mail processed yet. Only mail that arrives after an inbox is connected is processed.'));
+        cat === 'primary' ? 'No mail processed yet. Only mail that arrives after an inbox is connected is processed.'
+          : `No processed mail in ${INBOX_TABS.find((t) => t.id === cat).label} yet.`));
     } else feed.querySelector(':scope > .empty')?.remove();
     let prev = null, added = 0;
     for (const m of list) {

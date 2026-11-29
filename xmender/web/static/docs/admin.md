@@ -17,7 +17,7 @@ The **Admin** page is only visible to admins. Each user's integrations, tasks an
 | `integrations` | The **Integrations** page: connecting Gmail, Discord, HTTP webhooks and the Anthropic key. |
 | `tasks` | The **Tasks** page: building and editing tasks. |
 
-Everyone can use the Dashboard, Usage, Settings and Docs. Tick or untick a permission in the user's row; it applies right away. Admins always have all permissions, so their boxes are locked.
+Everyone can use the Dashboard, Inbox, Usage, Settings and Docs. Tick or untick a permission in the user's row; it applies right away. Admins always have all permissions, so their boxes are locked.
 
 ## Managing users {#users}
 

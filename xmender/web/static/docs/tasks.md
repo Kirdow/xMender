@@ -6,7 +6,7 @@ A task tells xMender what to do with new mail from one inbox. Open **Tasks** in 
 
 | Setting | Meaning |
 |---|---|
-| Name | Shown in the task list, on the Dashboard and on the Usage page. |
+| Name | Shown in the task list, on the Inbox page and on the Usage page. |
 | Inbox | The Gmail inbox whose new mail this task handles. A task belongs to exactly one inbox. |
 | Run after another task | Optional. Makes this a chained task; see [Task chains](#chains). |
 | Enabled | Paused tasks do not run. You can also flip the **Enabled** switch in the task list. |
@@ -48,9 +48,9 @@ Checks include: required fields are filled, every placeholder points at a field 
 
 ## Run results {#run-status}
 
-Every time a task runs on an email, it gets one of these results. You see them on the [Dashboard](#activity).
+Every time a task runs on an email, it gets one of these results. You see them on the [Inbox](#activity/inbox) page.
 
-| On the Dashboard | In chain settings | Meaning |
+| On the Inbox page | In chain settings | Meaning |
 |---|---|---|
 | `completed` | completed | Every step ran (or was skipped by its own condition) without errors. |
 | `partial` | completed with errors | A step failed, but it was set to continue on error, and the task finished. |
@@ -62,7 +62,7 @@ Every time a task runs on an email, it gets one of these results. You see them o
 
 - The **Enabled** switch pauses a task without losing anything.
 - **Edit** opens the editor. Changes apply to the next email; past runs keep showing what happened at the time.
-- **Delete** removes the task. Its past runs stay visible on the Dashboard. A task that other tasks run after cannot be deleted until those are changed or deleted.
+- **Delete** removes the task. Its past runs stay visible on the Inbox page. A task that other tasks run after cannot be deleted until those are changed or deleted.
 - **+ Then** creates a new task that runs after this one.
 
 ### Needs fixing {#needs-fixing}

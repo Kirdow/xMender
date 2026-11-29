@@ -1,10 +1,10 @@
-# Dashboard and run log
+# Dashboard, Inbox and run log
 
-The **Dashboard** shows your inboxes and what your tasks did with recent mail. It only shows your own inboxes and mail.
+The **Dashboard** shows your inboxes. The **Inbox** page shows what your tasks did with recent mail. Both only show your own inboxes and mail.
 
 ## Inboxes {#inboxes}
 
-One card per connected Gmail inbox, with chips:
+The Dashboard has one card per connected Gmail inbox, with chips:
 
 | Chip | Meaning |
 |---|---|
@@ -13,11 +13,17 @@ One card per connected Gmail inbox, with chips:
 | N queued | More new mail is waiting than one check handles; it follows on the next checks. |
 | ok / error | Whether the last check worked. On error the message is shown below. |
 
+While the Dashboard is open, it reloads the cards every 30 seconds.
+
+## Inbox {#inbox}
+
+The **Inbox** page lists processed mail, split into the same tabs as Gmail: **Primary**, **Promotions**, **Social**, **Updates** and **Forums**. It opens on **Primary**; click a tab to see the others. Each email shows under the tab Gmail put it in. Mail whose tab xMender could not tell (for example if you turned tabs off in Gmail, or mail processed before the tabs existed) shows under **Primary**.
+
 **Refresh now** checks all your inboxes right away and reports how many new emails were processed, or the error. See [How mail is checked](#mail).
 
 ## Live updates {#live}
 
-While the Dashboard is open, it reloads the inbox cards and Recent activity every 30 seconds. The line next to **Refresh now** counts down to the next update. This only shows what xMender already has; it does not check your mail any sooner. New mail still arrives at the regular check (`every N min`) or when you press **Refresh now**.
+While the Inbox is open, it reloads the list every 30 seconds. The line next to **Refresh now** counts down to the next update. This only shows what xMender already has; it does not check your mail any sooner. New mail still arrives at the regular check (`every N min`) or when you press **Refresh now**.
 
 Updates never get in your way:
 
@@ -36,7 +42,7 @@ The marks clear by themselves once you are looking: after the page has had focus
 
 ## Recent activity {#recent-activity}
 
-The 50 most recent emails xMender processed, newest first, kept up to date while the page is open (see [Live updates](#activity/live)). Each card shows the subject, when it was processed, the sender and a chip per task, `Task name: result`, for the tasks that did real work: those that reached an agent step (any step marked *(Agent)*, including **Filter (Agent)**) or ran an action, whatever their result. Tasks that ended earlier, for example at a filter that did not match, get no chip while the card is closed.
+The list on each Inbox tab: the 50 most recent emails xMender processed in that tab, newest first, kept up to date while the page is open (see [Live updates](#activity/live)). Each card shows the subject, when it was processed, the sender and a chip per task, `Task name: result`, for the tasks that did real work: those that reached an agent step (any step marked *(Agent)*, including **Filter (Agent)**) or ran an action, whatever their result. Tasks that ended earlier, for example at a filter that did not match, get no chip while the card is closed.
 
 - **Click a card** to open the run log of every task for that email. The card then shows a chip for every task that ran.
 - The **arrow** button shows the start of the email's text, and also a chip for every task that ran.
@@ -72,4 +78,4 @@ The details can include:
 A box under the line shows the full output: the AI's reply, the values Extract found, the Discord message as sent, or the HTTP body as sent (cut after 4,000 characters).
 
 > [!tip]
-> When a task does not do what you expect, open the email here first. The run log shows exactly which step stopped it and why.
+> When a task does not do what you expect, open the email on the Inbox page first. The run log shows exactly which step stopped it and why.
