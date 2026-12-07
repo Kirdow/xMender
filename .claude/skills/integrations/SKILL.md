@@ -82,7 +82,8 @@ and logs name only the host, never the URL or header values.
      `(integration_id, uidvalidity, uid)` makes re-fetches harmless.
   5. The cursor advances per message.
   6. Each enabled task for that inbox runs, parents before chained tasks
-     (`chains.order`), and writes a `TaskRun` (plus `ApiUsage` rows). Task
+     (`chains.order`), and writes a `TaskRun` (plus `StepPrompt`, `ApiUsage` and
+     `DashboardPost` rows). Task
      and chain semantics: `task-engine` skill. Tasks with `Task.broken` set
      are skipped.
 - Network calls (IMAP, LLM, Discord, HTTP) stay outside DB transactions:

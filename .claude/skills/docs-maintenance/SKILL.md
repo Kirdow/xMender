@@ -36,6 +36,7 @@ There is exactly one copy of the content. Never put documentation text into
 | `services/gmail.py`, `poller.py` | `mail.md`, `integrations.md#gmail`, `activity.md` |
 | `services/discord.py`, `http_hook.py`, `api/integrations.py` | `integrations.md` |
 | `services/usage.py`, `pricing.py`, Usage page | `usage.md` |
+| Dashboard posts (`postCard`, `md.js`, `/api/posts`), Inbox deep links | `activity.md#posts` |
 | `api/auth.py`, `api/users.py`, `models.PERMISSIONS`, Settings/Admin pages | `account.md`, `admin.md` |
 | masking, secrets, CSP, what is stored or sent | `privacy.md` |
 | any new user-facing error text | `troubleshooting.md` (if users can act on it) |

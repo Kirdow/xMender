@@ -8,7 +8,7 @@ Passwords, keys and webhook URLs are stored encrypted and are never shown again.
 
 ## Anthropic API {#anthropic}
 
-Needed for every **agent** step (anything with "(Agent)" in its name). Filters, Template post and HTTP webhook work without it.
+Needed for every **agent** step (anything with "(Agent)" in its name). Filters, the two Template posts and HTTP webhook work without it.
 
 1. Create a key at [platform.claude.com](https://platform.claude.com/settings/keys).
 2. Click **Connect** (or **Replace key**) and paste it.

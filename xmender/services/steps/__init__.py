@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from . import (
-    classify_agent, extract_agent, filter_agent, filter_builtin, filter_bulk, filter_gmail,
+    classify_agent, dashboard_agent, dashboard_post, extract_agent, filter_agent, filter_builtin, filter_bulk, filter_gmail,
     filter_phishing, filter_sender, filter_time, http_post, template_post, webhook_agent,
 )
 from .base import StepDef
@@ -22,6 +22,8 @@ REGISTRY: dict[str, StepDef] = {
         extract_agent.STEP,
         webhook_agent.STEP,
         template_post.STEP,
+        dashboard_agent.STEP,
+        dashboard_post.STEP,
         http_post.STEP,
     )
 }

@@ -78,6 +78,9 @@ class RunState:
     # step number -> what an agent step sent and got back in full
     # ({model, system, user, response, attachments}), kept for follow-ups.
     prompts: dict[int, dict[str, Any]] = field(default_factory=dict)
+    # Dashboard posts written by dashboard actions ({step, title, body}); the
+    # poller stores them next to the TaskRun.
+    posts: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass

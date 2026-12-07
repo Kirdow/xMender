@@ -228,6 +228,8 @@ class RunResult:
     vars: dict[str, dict[str, Any]] = field(default_factory=dict)
     # step number -> full prompt and reply of agent steps (RunState.prompts).
     prompts: dict[int, dict[str, Any]] = field(default_factory=dict)
+    # Dashboard posts ({step, title, body}, RunState.posts).
+    posts: list[dict[str, Any]] = field(default_factory=list)
 
 
 def run_task(
@@ -238,7 +240,8 @@ def run_task(
     after; the result's `vars` include them, so they pass down a chain."""
     state = RunState(vars=dict(inherited or {}))
     status = _run_steps(steps, mail, ctx, state, log := [])
-    return RunResult(status, log, usage=state.usage, vars=state.vars, prompts=state.prompts)
+    return RunResult(status, log, usage=state.usage, vars=state.vars, prompts=state.prompts,
+                     posts=state.posts)
 
 
 def _run_steps(

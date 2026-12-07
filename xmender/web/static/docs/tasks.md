@@ -21,7 +21,7 @@ There are three groups, each with its own colour:
 |---|---|---|
 | Filters | Aqua | Decide whether the email goes on. When a filter does not match, the task **stops** there (unless you change that in its options). |
 | Agents | Lime | Use AI to read the email: decide, sort it into a category, or pull out data. Need the [Anthropic integration](#integrations/anthropic). |
-| Actions | Pink | Do something: post to Discord or send an HTTP request. |
+| Actions | Pink | Do something: post to Discord, post to your Dashboard or send an HTTP request. |
 
 The usual shape is: one or more filters first (cheap, no AI), then agents, then actions. Filters that need no AI cost nothing, so put them before AI steps to save money.
 

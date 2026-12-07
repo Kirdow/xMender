@@ -395,21 +395,58 @@ const NEW_LINGER_MS = 5000;      // ...and the "new" marks stay this much longer
 
 async function viewDashboard(main) {
   const inboxes = h('div', { class: 'grid-cards' });
-  page(main, 'Dashboard', 'Your connected inboxes. Mail and run logs are under Inbox.', null,
-    h('h2', {}, h('span', { class: 'dot' }), 'Inboxes'), inboxes);
+  const posts = h('div', { class: 'posts' });
+  const moreBtn = h('button', { class: 'secondary hidden', onclick: () => withBusy(moreBtn, loadOlder) }, 'Show older posts');
+  page(main, 'Dashboard', 'Your connected inboxes, and what your tasks posted here. Mail and run logs are under Inbox.', null,
+    h('h2', {}, h('span', { class: 'dot' }), 'Inboxes'), inboxes,
+    h('h2', {}, h('span', { class: 'dot pink' }), 'Posts',
+      h('button', { type: 'button', class: 'ghost small', title: 'What are posts?', 'aria-label': 'Help: posts', onclick: () => openDocs('activity/posts') }, '?')),
+    posts, h('div', { class: 'posts-more' }, moreBtn));
 
   const inboxCards = new Map(); // inbox id -> { el, sig }
-  let failed = 0;
+  const postCards = new Map();  // post id -> card
+  let failed = 0, oldest = null;
 
   async function load() {
     try {
-      const st = await api('GET', '/api/status');
+      const [st, ps] = await Promise.all([api('GET', '/api/status'), api('GET', '/api/posts?limit=20')]);
       if (!main.isConnected) return;
       renderInboxes(st);
+      renderPosts(ps, false);
       failed = 0;
     } catch (e) {
       if (failed++ === 0) toast(e.message, 'err');
     }
+  }
+
+  async function loadOlder() {
+    try {
+      renderPosts(await api('GET', `/api/posts?limit=20&before_id=${oldest}`), true);
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  // Newest first. A reload only adds posts newer than the ones shown (and the
+  // first page on the first load); "Show older posts" appends the next page.
+  function renderPosts(ps, older) {
+    const first = !postCards.size && oldest === null;
+    for (const p of older ? ps.posts : [...ps.posts].reverse()) {
+      if (postCards.has(p.id)) continue;
+      const el = postCard(p, () => { postCards.delete(p.id); syncEmpty(); });
+      postCards.set(p.id, el);
+      if (older) posts.append(el); else posts.prepend(el);
+      if (!first && !older) el.classList.add('is-new');
+    }
+    if (ps.posts.length && (older || first)) oldest = Math.min(oldest ?? Infinity, ...ps.posts.map((p) => p.id));
+    if (older || first) moreBtn.classList.toggle('hidden', !ps.more);
+    syncEmpty();
+  }
+
+  function syncEmpty() {
+    if (postCards.size) { posts.querySelector(':scope > .empty')?.remove(); return; }
+    if (posts.querySelector(':scope > .empty')) return;
+    posts.replaceChildren(h('div', { class: 'empty' }, 'Nothing posted yet. Add a ',
+      docsLink('steps/dashboard_post', 'Template post (Dashboard)'), ' or ', docsLink('steps/dashboard_agent', 'Dashboard (Agent)'),
+      ' step to a task and what it writes shows up here.'));
   }
 
   function renderInboxes(st) {
@@ -453,6 +490,33 @@ async function viewDashboard(main) {
   await load();
 }
 
+// One dashboard post: the email it is about (links into the Inbox), the task
+// that posted it, then its markdown text.
+function postCard(p, onRemoved) {
+  const e = p.email;
+  const mailHref = `#/inbox/${e.category || 'primary'}/${e.id}`;
+  const del = h('button', { type: 'button', class: 'ghost small', title: 'Remove this post', 'aria-label': 'Remove this post',
+    onclick: async () => {
+      if (!await confirmDialog('Remove post?', 'The post is removed from the Dashboard. The email and its run log stay in the Inbox.', 'Remove', true)) return;
+      try {
+        await api('DELETE', `/api/posts/${p.id}`);
+        card.remove();
+        onRemoved();
+      } catch (err) { toast(err.message, 'err'); }
+    } }, '✕');
+  const task = p.task_id && can('tasks')
+    ? h('a', { href: `#/tasks/${p.task_id}`, class: 'chip pink', title: 'Open the task that posted this' }, p.task_name)
+    : h('span', { class: 'chip pink', title: p.task_id ? 'The task that posted this' : 'This task was deleted' }, p.task_name);
+  const card = h('article', { class: 'card post accent-pink', dataset: { id: p.id } },
+    h('div', { class: 'card-head' },
+      h('a', { href: mailHref, class: 'card-title post-mail', title: 'Open this email in the Inbox' }, icon(ICONS.inbox), e.subject || '(no subject)'),
+      h('div', { class: 'mail-meta' }, h('span', { class: 'card-sub', dataset: { ts: p.created_at || '' } }, fmtTime(p.created_at)), del)),
+    h('div', { class: 'post-from' }, h('span', { class: 'card-sub' }, e.sender), task),
+    p.title ? h('div', { class: 'post-title' }, p.title) : null,
+    XMd.render(p.body));
+  return card;
+}
+
 // ── Inbox ───────────────────────────────────────────────────────────────────
 
 // Gmail's inbox tabs, in Gmail's order. Mail with no known tab is Primary.
@@ -472,13 +536,16 @@ function inboxTabs(active) {
 
 async function viewInbox(main, rest) {
   const cat = INBOX_TABS.some((t) => t.id === rest[0]) ? rest[0] : 'primary';
+  // #/inbox/<tab>/<email id> (links from Dashboard posts): open that email.
+  const target = /^\d+$/.test(rest[1] || '') ? Number(rest[1]) : null;
+  const pinned = h('div', { class: 'pinned' });
   const refreshBtn = h('button', { class: 'secondary', onclick: () => withBusy(refreshBtn, refresh) }, icon(ICONS.refresh), 'Refresh now');
   const live = h('span', { class: 'live-note', title: 'This page reloads its lists on its own. It does not check mail; Refresh now does.' });
   const feed = h('div', { class: 'feed' });
   const divider = h('div', { class: 'new-divider', role: 'separator' }, 'new above');
   main.classList.add('live'); // we keep the scroll position ourselves (keepScroll)
   page(main, 'Inbox', 'New mail is checked automatically; refresh to check right away.', [live, refreshBtn],
-    inboxTabs(cat), feed);
+    inboxTabs(cat), pinned, feed);
 
   const cards = new Map();      // email id -> { el, sig }
   const fresh = new Set();      // email ids marked new
@@ -634,6 +701,26 @@ async function viewInbox(main, rest) {
   }
 
   await load();
+  if (target !== null && main.isConnected) await showTarget();
+
+  // The linked email: open its run log in the list, or, when it is older than
+  // the loaded list, show it pinned above it.
+  async function showTarget() {
+    let el = cards.get(target)?.el;
+    if (!el) {
+      try {
+        const r = await api('GET', `/api/emails/${target}`);
+        if (!main.isConnected) return;
+        el = mailCard(r.email);
+        pinned.replaceChildren(h('div', { class: 'pinned-head' }, h('span', { class: 'muted small' }, 'Linked email'),
+          h('a', { href: cat === 'primary' ? '#/inbox' : `#/inbox/${cat}`, class: 'small' }, 'Close')), el);
+      } catch (e) { toast(e.message, 'err'); return; }
+    }
+    if (el.querySelector('.runlog').classList.contains('hidden')) el.click();
+    el.classList.add('flash');
+    el.scrollIntoView({ block: 'start' });
+    el.focus({ preventScroll: true });
+  }
 }
 
 function hasSelection(el) {
@@ -1238,9 +1325,11 @@ const STEP_DEFAULTS = {
     body: '{\n  "subject": "{{email.subject}}",\n  "from": "{{email.from_addr}}",\n  "snippet": "{{email.snippet}}"\n}' }),
   template_post: () => ({ discord_integration_id: null, title: 'xMender: {{email.subject | clip:200}}',
     body: '**From:** {{email.from}}\n\n{{email.snippet}}', footer: '' }),
+  dashboard_agent: () => ({ instructions: '', model: null }),
+  dashboard_post: () => ({ title: '', body: '**From:** {{email.from}}\n\n{{email.snippet}}' }),
 };
 // Default step names on add; a number is appended when taken.
-const STEP_NAME_BASE = { filter_builtin: 'filter', filter_bulk: 'bulk', filter_gmail: 'gmail', filter_time: 'hours', filter_sender: 'sender', filter_phishing: 'phishing', filter_agent: 'ai_filter', webhook_agent: 'notify', template_post: 'post', extract_agent: 'extract', classify_agent: 'category', http_post: 'http' };
+const STEP_NAME_BASE = { filter_builtin: 'filter', filter_bulk: 'bulk', filter_gmail: 'gmail', filter_time: 'hours', filter_sender: 'sender', filter_phishing: 'phishing', filter_agent: 'ai_filter', webhook_agent: 'notify', template_post: 'post', dashboard_agent: 'dash_note', dashboard_post: 'dash_post', extract_agent: 'extract', classify_agent: 'category', http_post: 'http' };
 // Output fields per type, mirroring the server. Filters also output `matched`.
 const STEP_OUTPUTS = {
   filter_bulk: () => ['signals'],
@@ -1437,6 +1526,30 @@ function promptHelper(c, env, textarea) {
   req.focus();
 }
 
+// Title choice of the agent actions: default, written by the model, or a template.
+function titleModeFields(c, env, label, defaultHint) {
+  const titleHints = {
+    '': defaultHint,
+    generate: 'The model also writes a short title about the email, in the same call.',
+    template: '',
+  };
+  const titleHint = h('div', { class: 'hint' });
+  const titleBox = h('div', {});
+  const drawTitle = () => {
+    const mode = c.title_mode || '';
+    titleHint.textContent = titleHints[mode];
+    titleBox.replaceChildren(...(mode === 'template'
+      ? [field('Title template', templateInput(c, 'title', env, false, '{{email.subject}}')), templateHelp(env)]
+      : []));
+  };
+  const titleField = h('div', { class: 'field' }, h('label', {}, label),
+    choice([['', 'Default'], ['generate', 'Written by the model'], ['template', 'Template']],
+      c.title_mode || '', (v) => { c.title_mode = v || null; drawTitle(); }),
+    titleHint);
+  drawTitle();
+  return [titleField, titleBox];
+}
+
 const STEP_FORMS = {
   filter_builtin(c) {
     const kb = (v) => (v.trim() === '' ? null : Number(v));
@@ -1629,31 +1742,27 @@ const STEP_FORMS = {
     ];
   },
   webhook_agent(c, env) {
-    const titleHints = {
-      '': 'Every embed is titled "xMender Notification".',
-      generate: 'The model also writes a short title about the email, in the same call.',
-      template: '',
-    };
-    const titleHint = h('div', { class: 'hint' });
-    const titleBox = h('div', {});
-    const drawTitle = () => {
-      const mode = c.title_mode || '';
-      titleHint.textContent = titleHints[mode];
-      titleBox.replaceChildren(...(mode === 'template'
-        ? [field('Title template', templateInput(c, 'title', env, false, '{{email.subject}}')), templateHelp(env)]
-        : []));
-    };
-    const titleField = h('div', { class: 'field' }, h('label', {}, 'Embed title'),
-      choice([['', 'Default'], ['generate', 'Written by the model'], ['template', 'Template']],
-        c.title_mode || '', (v) => { c.title_mode = v || null; drawTitle(); }),
-      titleHint);
-    drawTitle();
     return [
       discordSelect(c, env),
       instructionsField(c, 'Describe the notification. e.g. "Summarise in 2 bullet points and list any due dates."',
         'The model\'s reply is posted as an aqua embed.', env),
-      titleField,
-      titleBox,
+      ...titleModeFields(c, env, 'Embed title', 'Every embed is titled "xMender Notification".'),
+      attachmentsField(c),
+      modelField(c, env),
+    ];
+  },
+  dashboard_post(c, env) {
+    return [
+      field('Title', templateInput(c, 'title', env, false, 'optional')),
+      field('Message', templateInput(c, 'body', env, true), 'Shown under Posts on the Dashboard. Discord markdown works.'),
+      templateHelp(env),
+    ];
+  },
+  dashboard_agent(c, env) {
+    return [
+      instructionsField(c, 'Describe the post. e.g. "Summarise in 2 bullet points and list any due dates."',
+        'The model\'s reply is shown under Posts on the Dashboard. Instructions written for Webhook (Agent) work here too.', env),
+      ...titleModeFields(c, env, 'Post title', 'Posts have no title of their own; the email\'s subject is shown above them.'),
       attachmentsField(c),
       modelField(c, env),
     ];

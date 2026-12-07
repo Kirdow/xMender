@@ -3,8 +3,10 @@
 Some fields are **templates**: text with placeholders that are filled in for each email. These are:
 
 - [Template post (Discord)](#steps/template_post): Title, Message and Footer.
+- [Template post (Dashboard)](#steps/dashboard_post): Title and Message.
 - [HTTP webhook](#steps/http_post): Body.
 - [Webhook (Agent)](#steps/webhook_agent): Title template, when **Embed title** is set to *Template*.
+- [Dashboard (Agent)](#steps/dashboard_agent): Title template, when **Post title** is set to *Template*.
 
 AI **instructions** are not templates: the model already sees the whole email, and placeholders there are passed on as plain text.
 

@@ -1,6 +1,6 @@
 # Dashboard, Inbox and run log
 
-The **Dashboard** shows your inboxes. The **Inbox** page shows what your tasks did with recent mail. Both only show your own inboxes and mail.
+The **Dashboard** shows your inboxes and the posts your tasks wrote for you. The **Inbox** page shows what your tasks did with recent mail. Both only show your own inboxes and mail.
 
 ## Inboxes {#inboxes}
 
@@ -14,6 +14,18 @@ The Dashboard has one card per connected Gmail inbox, with chips:
 | ok / error | Whether the last check worked. On error the message is shown below. |
 
 While the Dashboard is open, it reloads the cards every 30 seconds.
+
+## Posts {#posts}
+
+Below the inboxes, **Posts** shows what your tasks posted to the Dashboard with a [Template post (Dashboard)](#steps/dashboard_post) or [Dashboard (Agent)](#steps/dashboard_agent) step, newest first. Think of it as a Discord channel inside xMender: the same prompts and templates work, without a webhook.
+
+Each post shows:
+
+- the **subject** of the email it is about. Click it to open that email in the Inbox, on its tab, with its run log open. An email older than the Inbox list is shown pinned above the list; **Close** removes it.
+- when it was posted, the sender, and a pink chip with the **task** that posted it (a link to the task if you can edit tasks).
+- the post's title, if the step gave it one, and its text. Discord markdown is shown formatted: `**bold**`, `*italic*`, `__underline__`, `~~strike~~`, `||spoiler||` (click to show), `` `code` `` and code blocks, `#` headings, `-#` small text, lists, `>` quotes, and links (`[text](https://…)` or plain addresses; they open in a new tab).
+
+The 20 newest posts are shown; **Show older posts** loads more. New posts appear at the top on the 30-second reload and get a red edge. The **✕** button removes a post from the Dashboard; the email and its run log stay in the Inbox. Posts of a deleted task stay, under the name it had. Deleting an inbox removes its mail, and the posts about that mail with it.
 
 ## Inbox {#inbox}
 
@@ -75,7 +87,7 @@ The details can include:
 - the model that answered, the attachments it read, tokens and cost;
 - a **warning**, for example `bill.due had no value`, `no time zone set in Settings; used UTC`, or skipped attachments.
 
-A box under the line shows the full output: the AI's reply, the values Extract found, the Discord message as sent, or the HTTP body as sent (cut after 4,000 characters).
+A box under the line shows the full output: the AI's reply, the values Extract found, the Discord message as sent, the Dashboard post, or the HTTP body as sent (cut after 4,000 characters).
 
 AI steps that ran have an **Ask** button at the end of their line. Use it to ask the model why it decided what it did; the conversation opens on the **Sessions** page. A **session** chip next to it opens the session already started about that step. See [Follow-up sessions](#sessions).
 

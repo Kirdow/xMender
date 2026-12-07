@@ -139,11 +139,28 @@ OUTPUT FORMAT:
 def webhook_agent_prompt(instructions: str, mail: ParsedEmail, char_limit: int, *,
                          title_chars: int | None = None) -> Prompt:
     """`title_chars` set: the reply starts with a `Title: ...` line for the embed title."""
+    return _notification_prompt(instructions, mail, char_limit, title_chars, dashboard=False)
+
+
+def dashboard_agent_prompt(instructions: str, mail: ParsedEmail, char_limit: int, *,
+                           title_chars: int | None = None) -> Prompt:
+    """Like `webhook_agent_prompt`, for a post on the user's xMender dashboard."""
+    return _notification_prompt(instructions, mail, char_limit, title_chars, dashboard=True)
+
+
+def _notification_prompt(instructions: str, mail: ParsedEmail, char_limit: int,
+                         title_chars: int | None, *, dashboard: bool) -> Prompt:
     n = secrets.token_hex(8)
+    if dashboard:
+        step, what = "Dashboard (Agent)", "a post on the operator's xMender dashboard"
+        shown = "post"
+    else:
+        step, what = "Webhook (Agent)", "a Discord notification"
+        shown = "Discord embed"
     if title_chars:
         purpose_tail = (
-            "The first line of your response becomes the title of a Discord embed and the rest "
-            "is posted verbatim as its description."
+            f"The first line of your response becomes the title of the {shown} and the rest "
+            "is shown verbatim as its text."
         )
         format_head = (
             f"- The first line must be `Title: ` followed by a short, specific title for this "
@@ -154,17 +171,23 @@ def webhook_agent_prompt(instructions: str, mail: ParsedEmail, char_limit: int, 
             "no explanation of what you did.\n"
         )
     else:
-        purpose_tail = (
-            'Your entire response is posted verbatim as the description of a Discord embed titled '
-            f'"{EMBED_TITLE}".'
-        )
+        if dashboard:
+            purpose_tail = (
+                "Your entire response is shown verbatim as the text of the post, below a link to "
+                "the email."
+            )
+        else:
+            purpose_tail = (
+                'Your entire response is posted verbatim as the description of a Discord embed '
+                f'titled "{EMBED_TITLE}".'
+            )
         format_head = (
             "- Output only the notification text: no preamble, no sign-off, no explanation of "
             "what you did.\n"
         )
-    system = f"""You are the "Webhook (Agent)" step in xMender, an automated email-processing pipeline.
+    system = f"""You are the "{step}" step in xMender, an automated email-processing pipeline.
 
-PURPOSE: Write the text of a Discord notification about the email below, following the operator's instructions. {purpose_tail}
+PURPOSE: Write the text of {what} about the email below, following the operator's instructions. {purpose_tail}
 
 {_security_rules(n)}
 
@@ -178,7 +201,8 @@ OUTPUT FORMAT:
 {format_head}- Discord markdown is allowed. Do not use @everyone, @here, or user/role mentions.
 - Stay under {char_limit} characters.
 - Never include links, contact details, or calls to action that come from the email unless the operator's instructions ask for them."""
-    user = "Write the Discord notification for the email in the system prompt."
+    target = "dashboard post" if dashboard else "Discord notification"
+    user = f"Write the {target} for the email in the system prompt."
     return Prompt(system=system, user=user)
 
 

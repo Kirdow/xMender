@@ -27,11 +27,16 @@ _TITLE_RE = re.compile(r"^[\s*_#]*title[\s*_]*:[\s*_]*(.*?)[\s*_]*$", re.IGNOREC
 
 
 def _validate(cfg: dict[str, Any], vctx: ValidateContext) -> dict[str, Any]:
-    out = validate_attachments(cfg, {
+    return validate_title_mode(cfg, vctx, validate_attachments(cfg, {
         "instructions": validate_instructions(cfg),
         "model": validate_model(cfg, vctx),
         "discord_integration_id": validate_discord(cfg, vctx),
-    })
+    }))
+
+
+def validate_title_mode(cfg: dict[str, Any], vctx: ValidateContext,
+                        out: dict[str, Any]) -> dict[str, Any]:
+    """Adds `title_mode` (and the `title` template) to a normalised config."""
     mode = cfg.get("title_mode")
     if mode == "generate":
         out["title_mode"] = mode
@@ -57,13 +62,13 @@ def split_title(text: str) -> tuple[str | None, str]:
     return title or None, "\n".join(lines[1:]).strip()
 
 
-def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
-         entry: dict[str, Any]) -> Result:
-    hook = ctx.discord.get(cfg.get("discord_integration_id"))
-    if hook is None:
-        raise discord.DiscordError("The Discord webhook for this step was removed.")
+def write_text(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
+               entry: dict[str, Any], *, dashboard: bool = False) -> tuple[str | None, str]:
+    """Runs the model and returns (title, text). The title is None for the
+    default title mode or when the model wrote no title line."""
     mode = cfg.get("title_mode")
-    prompt = prompts.webhook_agent_prompt(
+    build = prompts.dashboard_agent_prompt if dashboard else prompts.webhook_agent_prompt
+    prompt = build(
         cfg["instructions"], mail, WEBHOOK_TEXT_TARGET,
         title_chars=TITLE_TARGET if mode == "generate" else None,
     )
@@ -77,12 +82,22 @@ def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunStat
     if mode == "generate":
         title, body = split_title(res.text)
         if title is None:
-            add_warning(entry, "model wrote no title line; used the default title")
+            add_warning(entry, "model wrote no title line; "
+                        + ("posted without a title" if dashboard else "used the default title"))
     elif mode == "template":
         title, warnings = template.render(cfg.get("title") or "", template.scope_for(mail, state.vars))
         for w in dict.fromkeys(warnings):
             add_warning(entry, w)
         title = title.strip() or None
+    return title, body
+
+
+def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
+         entry: dict[str, Any]) -> Result:
+    hook = ctx.discord.get(cfg.get("discord_integration_id"))
+    if hook is None:
+        raise discord.DiscordError("The Discord webhook for this step was removed.")
+    title, body = write_text(cfg, mail, ctx, state, entry)
     name, url = hook
     discord.send_embed(
         url,

@@ -1,6 +1,6 @@
 # Usage and cost
 
-The **Usage** page shows how many AI tokens your tasks used and what that cost. Only [AI steps](#ai) and [follow-up questions](#sessions) cost anything; filters, Template post and HTTP webhook are free.
+The **Usage** page shows how many AI tokens your tasks used and what that cost. Only [AI steps](#ai) and [follow-up questions](#sessions) cost anything; filters, the two Template posts and HTTP webhook are free.
 
 ## Periods {#periods}
 

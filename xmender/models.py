@@ -282,3 +282,29 @@ class ApiUsage(Base):
     # Cost in nano-dollars (1e-9 USD) at the prices in effect when recorded;
     # NULL when the model's price was unknown.
     cost_nanousd: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class DashboardPost(Base):
+    """A post a dashboard action step (`dashboard_post`, `dashboard_agent`)
+    wrote about an email, shown under Posts on the Dashboard."""
+
+    __tablename__ = "dashboard_posts"
+    __table_args__ = (Index("ix_dashboard_posts_user_id_desc", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    email_id: Mapped[int] = mapped_column(
+        ForeignKey("emails.id", ondelete="CASCADE"), index=True
+    )
+    task_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("task_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    task_name: Mapped[str] = mapped_column(String(128), default="")
+    step: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(256), default="")
+    # Markdown (the Discord flavour), rendered safely by the UI.
+    body: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

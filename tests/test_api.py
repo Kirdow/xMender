@@ -456,3 +456,44 @@ def test_task_chains(admin, monkeypatch):
     r = c.put(f"/api/tasks/{a['id']}", json={**a, "enabled": True, "gmail_integration_id": first})
     assert r.status_code == 200 and sorted(r.json()["chain"]["updated"]) == ["B", "C"]
     assert task(cc["id"])["gmail_integration_id"] == first
+
+
+def test_dashboard_posts(admin, monkeypatch):
+    from email.message import EmailMessage
+
+    from xmender.services import pipeline, poller
+
+    gid = admin.get("/api/integrations").json()["gmail"][0]["id"]
+    for uid in (201, 202):
+        msg = EmailMessage()
+        msg["From"] = "news@shop.com"
+        msg["Subject"] = f"Post {uid}"
+        msg.set_content("x")
+        monkeypatch.setattr(gmail, "fetch_new", lambda acct, v, last, limit, raw=msg.as_bytes(), uid=uid: (
+            gmail.FetchResult(uidvalidity=5, last_uid=last, messages=[(uid, raw)],
+                              gmail_meta={uid: {"labels": [], "category": "updates"}})))
+        monkeypatch.setattr(pipeline, "run_task", lambda steps, mail, ctx, **kw: pipeline.RunResult(
+            "completed", [{"step": 1, "type": "dashboard_post", "outcome": "sent"}],
+            posts=[{"step": 1, "title": "", "body": f"**{mail.subject}**"}]))
+        poller.poll_integration(gid)
+
+    r = admin.get("/api/posts?limit=1").json()
+    assert r["more"] is True and len(r["posts"]) == 1
+    p = r["posts"][0]
+    assert p["body"] == "**Post 202**" and p["title"] == "" and p["task_name"]
+    assert p["email"]["subject"] == "Post 202" and p["email"]["category"] == "updates"
+    assert p["created_at"].endswith("+00:00")
+    # one post per task that ran on the email, newest first, paged by id
+    every = admin.get("/api/posts?limit=100").json()["posts"]
+    n = len(every) // 2
+    assert n >= 1 and [x["body"] for x in every] == ["**Post 202**"] * n + ["**Post 201**"] * n
+    older = admin.get(f"/api/posts?limit=100&before_id={p['id']}").json()["posts"]
+    assert older == every[1:]
+
+    one = admin.get(f"/api/emails/{p['email']['id']}").json()["email"]
+    assert one["subject"] == "Post 202" and one["runs"][0]["status"] == "completed"
+    assert admin.get("/api/emails/999999").status_code == 404
+
+    assert admin.delete(f"/api/posts/{p['id']}").status_code == 200
+    assert admin.delete(f"/api/posts/{p['id']}").status_code == 404
+    assert admin.get("/api/posts?limit=100").json()["posts"] == every[1:]

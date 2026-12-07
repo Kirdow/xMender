@@ -74,6 +74,7 @@ xmender/
                   prompt_help (prompt helper: model rewrites an agent step's instructions)
   services/steps/ one module per step type, REGISTRY in __init__.py
   web/static/     index.html, app.js, style.css, build.js, fonts, icons (no build step)
+                  md.js: Discord-style markdown for Dashboard posts
                   docs.js + docs.html + docs/*.md: user docs (modal and /docs)
                   PWA: manifest.webmanifest + sw.js + pwa.js
 migrations/       Alembic (render_as_batch=True so ALTERs work on SQLite)
@@ -81,10 +82,10 @@ deploy/           systemd unit template; scripts/install-service.sh fills @USER@
 ```
 
 Flow: the poller fetches new Gmail mail -> stores `Email` -> runs each enabled
-task's steps -> writes `TaskRun` (+ `StepPrompt`, `ApiUsage`) -> actions post to
-Discord or HTTP. Follow-up sessions (`api/sessions.py`) replay a stored
-`StepPrompt` to the model with the user's questions. The browser UI configures
-integrations and tasks and shows runs.
+task's steps -> writes `TaskRun` (+ `StepPrompt`, `ApiUsage`, `DashboardPost`) ->
+actions post to Discord, HTTP or the user's Dashboard. Follow-up sessions
+(`api/sessions.py`) replay a stored `StepPrompt` to the model with the user's
+questions. The browser UI configures integrations and tasks and shows runs.
 
 ## Rules that apply everywhere
 

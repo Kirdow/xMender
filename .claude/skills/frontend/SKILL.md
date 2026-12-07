@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanilla JS, style.css, index.html, docs.js/docs.html, build.js, pwa.js/sw.js, icons), the h() DOM helper and UI helpers, CSP rules, the Odysseus look and palette tokens, and previewing logged-in pages with headless Chrome screenshots. Use before changing any file in xmender/web/static/ (except docs/*.md content, which is docs-maintenance), adding a page, form, step editor form or UI element, or taking UI screenshots.
+description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanilla JS, style.css, index.html, docs.js/docs.html, md.js, build.js, pwa.js/sw.js, icons), the h() DOM helper and UI helpers, CSP rules, the Odysseus look and palette tokens, and previewing logged-in pages with headless Chrome screenshots. Use before changing any file in xmender/web/static/ (except docs/*.md content, which is docs-maintenance), adding a page, form, step editor form or UI element, or taking UI screenshots.
 ---
 
 # Frontend (`xmender/web/static/`)
@@ -9,7 +9,7 @@ description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanill
 
 - Vanilla JS in a single `app.js` with hash routing (`ROUTES`). There is no
   framework, no bundler and no build step. Lint: `node --check <file>.js`.
-- `index.html` loads `pwa.js`, `build.js`, `docs.js`, `app.js`;
+- `index.html` loads `pwa.js`, `build.js`, `docs.js`, `md.js`, `app.js`;
   `docs.html` (public `/docs`, served by `app.py`) loads the same minus
   `app.js`. Static files are served from `/static/`.
 - `build.js` (`XBuild`): commit footer from `/api/version`, shared by the app
@@ -18,6 +18,13 @@ description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanill
   `pwa.js` registers the worker; icons come from `scripts/make-icons.sh`.
   `sw.js` is network-first for the shell and `/static/` and never caches
   `/api/`. A new static file the shell needs goes in its `SHELL` list.
+- `md.js` (`XMd.render(text)` -> `div.md`): Discord-flavoured markdown for
+  Dashboard posts (`postCard()`), so Discord prompts render the same. Built
+  with textContent; links http(s) only, `target=_blank` + `noopener`. Never
+  use it for untrusted HTML; it does not parse HTML.
+- Inbox deep link `#/inbox/<tab>/<email id>` (post subjects link there):
+  opens that card's run log, or pins it above the list via
+  `GET /api/emails/{id}` when it is not in the loaded 50.
 - Docs: `docs.js` (`XDocs.mount`) renders `static/docs/*.md` for both the
   modal (`openDocs(addr)` in app.js) and `/docs`. Link to a doc spot with
   `openDocs('section/heading-id')` or `docsLink(addr, text)`. Never put doc

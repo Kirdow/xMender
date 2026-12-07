@@ -560,6 +560,55 @@ def test_template_post(monkeypatch):
         _v([{"type": "template_post", "config": {"discord_integration_id": 7, "body": " "}}])
 
 
+def test_dashboard_post():
+    steps = _v([
+        {"type": "filter_bulk", "name": "bulk", "on_no_match": "continue", "config": {"kinds": ["newsletter"]}},
+        {"type": "dashboard_post", "config": {"title": "New: {{email.subject}}",
+                                              "body": "**{{email.from_addr}}** bulk={{bulk.matched}}",
+                                              "discord_integration_id": 7}},
+    ])
+    assert steps[1]["config"] == {"title": "New: {{email.subject}}",
+                                  "body": "**{{email.from_addr}}** bulk={{bulk.matched}}"}
+    res = pipeline.run_task(steps, make_mail(), pipeline.RunContext(None, None))
+    assert res.status == "completed" and res.log[1]["outcome"] == "sent"
+    assert res.posts == [{"step": 2, "title": "New: Your invoice #42",
+                          "body": "**billing@shop.com** bulk=false"}]
+    assert pipeline.REGISTRY["dashboard_post"].refs(steps[1]["config"]) == set()
+    with pytest.raises(pipeline.StepConfigError, match="body template is empty"):
+        _v([{"type": "dashboard_post", "config": {"body": " "}}])
+    # Long rendered text is cut to what is stored.
+    from xmender.services.steps import dashboard_post
+    long = _v([{"type": "dashboard_post", "config": {"body": "{{email.body}}"}}])
+    res = pipeline.run_task(long, make_mail(body="x" * 20000), pipeline.RunContext(None, None))
+    assert len(res.posts[0]["body"]) == dashboard_post.BODY_LIMIT and res.posts[0]["title"] == ""
+
+
+def test_dashboard_agent(monkeypatch):
+    seen = []
+
+    def fake(key, model, system, user, **kw):
+        seen.append(system)
+        return llm.LLMResult("Title: Invoice 42\n\n- pay **$10**", "end_turn", model)
+
+    monkeypatch.setattr(llm, "complete", fake)
+    monkeypatch.setattr(discord, "send_embed", lambda *a, **kw: pytest.fail("must not post to Discord"))
+    ctx = pipeline.RunContext(api_key="k", default_model="d")
+    with pytest.raises(pipeline.StepConfigError, match="instructions are required"):
+        _v([{"type": "dashboard_agent", "config": {}}])
+    gen = _v([{"type": "dashboard_agent", "config": {"instructions": "x", "title_mode": "generate"}}])
+    res = pipeline.run_task(gen, make_mail(), ctx)
+    assert res.status == "completed" and res.log[0]["detail"] == "posted to the Dashboard"
+    assert res.posts == [{"step": 1, "title": "Invoice 42", "body": "- pay **$10**"}]
+    assert "Dashboard (Agent)" in seen[-1] and "Title: " in seen[-1]
+    assert 1 in res.prompts  # follow-ups work like for every agent step
+    plain = _v([{"type": "dashboard_agent", "config": {"instructions": "x"}}])
+    res = pipeline.run_task(plain, make_mail(), ctx)
+    assert res.posts[0]["title"] == "" and res.posts[0]["body"].startswith("Title: Invoice 42")
+    assert "xMender Notification" not in seen[-1]
+    from xmender.services import prompt_help
+    assert prompt_help.supported("dashboard_agent")
+
+
 def test_extract_agent(monkeypatch):
     from xmender.services.steps import extract_agent as ex
 

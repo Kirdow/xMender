@@ -91,6 +91,11 @@ The email was deleted with its inbox. The model answers without the attachments.
 
 Other model errors (rate limits, rejected key, retired model) are the same as for [AI steps](#troubleshooting/ai).
 
+## Dashboard posts {#posts}
+
+**A Dashboard step shows `sent` but I see no post.**
+Posts appear on the Dashboard's next 30-second reload; reload the page to see them now. A post you removed with **✕** does not come back.
+
 ## Discord {#discord}
 
 **Discord rejected the webhook (deleted or wrong token).**

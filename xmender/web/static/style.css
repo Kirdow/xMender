@@ -279,6 +279,42 @@ pre.response {
   padding: 8px 10px; margin: 4px 0 6px 30px; max-height: 260px; overflow-y: auto; color: color-mix(in srgb, var(--fg) 85%, transparent);
 }
 
+/* ── Dashboard posts and their markdown (md.js) ── */
+.posts .post { margin-bottom: 12px; }
+.post-mail { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--fg); }
+.post-mail svg { width: 15px; height: 15px; flex: none; color: var(--primary); }
+.post-mail:hover { color: var(--primary); }
+.post-from { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.post-from a.chip { text-decoration: none; }
+.post-title { font-weight: 600; margin-top: 10px; overflow-wrap: anywhere; }
+.post .md { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--faint); }
+.post.is-new { box-shadow: inset 3px 0 0 var(--danger); }
+.posts-more { display: flex; justify-content: center; margin-top: 4px; }
+.md { font-size: 0.85rem; overflow-wrap: anywhere; }
+.md .md-p { margin: 0 0 8px; }
+.md > :last-child { margin-bottom: 0; }
+.md .md-h { font-weight: 600; margin: 10px 0 6px; }
+.md .md-h1 { font-size: 1.15rem; }
+.md .md-h2 { font-size: 1.05rem; }
+.md .md-h3 { font-size: 0.95rem; }
+.md > .md-h:first-child { margin-top: 0; }
+.md .md-sub { color: var(--muted); font-size: 0.74rem; margin: 0 0 8px; }
+.md .md-list { margin: 0 0 8px; padding-left: 22px; }
+.md .md-list .md-list { margin: 2px 0; }
+.md .md-quote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--border); }
+.md .md-quote > :last-child { margin-bottom: 0; }
+.md pre.md-pre {
+  white-space: pre-wrap; font: inherit; font-size: 0.78rem; margin: 0 0 8px;
+  background: var(--bg); border: 1px solid var(--faint); border-radius: 6px; padding: 8px 10px;
+}
+.md code.md-code { font-variant-ligatures: none; }
+.md .md-spoiler { background: var(--fg); color: transparent; border-radius: 3px; cursor: pointer; }
+.md .md-spoiler:not(.shown) * { color: transparent; }
+.md .md-spoiler.shown { background: var(--faint); color: inherit; cursor: auto; }
+.pinned-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.pinned:not(:empty) { margin-bottom: 18px; }
+.mail.flash { animation: docs-flash 1.6s ease-out; }
+
 /* ── Task editor ── */
 .step {
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;

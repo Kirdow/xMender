@@ -32,6 +32,13 @@ blocks deleting them).
 | `extract_agent` | agent | user-defined fields (`string`/`number`/`integer`/`boolean`/`date`) as JSON; structured outputs when supported, always coerced/validated in code; missing required field = error; outputs the field names |
 | `http_post` | action | JSON (placeholders only inside strings; a lone `"{{x.y}}"` keeps its type) or text body to an HTTP integration; outputs `status` |
 | `webhook_agent` | action | LLM writes the text; posted as an embed, colour `0x00FFFF`. Title per `title_mode`: unset = `xMender Notification`, `generate` = model's first line `Title: ...` (same call; missing line = default + warning), `template` = `title` template |
+| `dashboard_agent` | action | Same prompt shape and `title_mode` as `webhook_agent` (`webhook_agent.write_text(dashboard=True)`), no Discord; unset title mode = no title. Queues a post in `RunState.posts` |
+| `dashboard_post` | action | `title`/`body` templates, no LLM, no network; queues a post in `RunState.posts` (`dashboard_post.add_post`, cut to 256/8000 chars) |
+
+Dashboard posts: `RunState.posts` (`{step, title, body}`) -> `RunResult.posts`
+-> the poller writes `DashboardPost` rows next to the `TaskRun` (email CASCADE,
+run/task SET NULL, `task_name` snapshot). `GET /api/posts`, `DELETE
+/api/posts/{id}` in `api/dashboard.py`; the Dashboard's **Posts** section.
 
 ## Shared step options (engine-owned)
 

@@ -12,7 +12,9 @@ from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..db import session_scope
-from ..models import Email, Integration, StepPrompt, Task, TaskRun, User, as_utc, utcnow
+from ..models import (
+    DashboardPost, Email, Integration, StepPrompt, Task, TaskRun, User, as_utc, utcnow,
+)
 from . import chains, gmail, pipeline, usage
 from .accounts import gmail_account, run_context
 
@@ -142,6 +144,9 @@ def _process_message(
             db.flush()
             for step, p in result.prompts.items():
                 db.add(StepPrompt(task_run_id=run.id, step=step, **p))
+            for p in result.posts:
+                db.add(DashboardPost(user_id=user_id, email_id=email_id, task_run_id=run.id,
+                                     task_id=job.id, task_name=job.name, **p))
             usage.record(
                 db, user_id, result.usage, task_id=job.id, task_name=job.name, email_id=email_id
             )

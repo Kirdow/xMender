@@ -1,6 +1,6 @@
 # AI steps
 
-Steps marked **(Agent)** use an Anthropic Claude model: [Filter (Agent)](#steps/filter_agent), [Classify (Agent)](#steps/classify_agent), [Extract (Agent)](#steps/extract_agent) and [Webhook (Agent)](#steps/webhook_agent). They need the [Anthropic integration](#integrations/anthropic).
+Steps marked **(Agent)** use an Anthropic Claude model: [Filter (Agent)](#steps/filter_agent), [Classify (Agent)](#steps/classify_agent), [Extract (Agent)](#steps/extract_agent), [Webhook (Agent)](#steps/webhook_agent) and [Dashboard (Agent)](#steps/dashboard_agent). They need the [Anthropic integration](#integrations/anthropic).
 
 ## Choosing a model {#models}
 
@@ -67,11 +67,11 @@ No AI is perfect, so do not use an AI filter as the only protection for somethin
 Sometimes a model declines to handle an email.
 
 - **Filter (Agent)** then does not match (log: `model declined to answer`).
-- **Classify**, **Extract** and **Webhook** fail with an error, for example *Model declined to classify this email.*
+- **Classify**, **Extract**, **Webhook** and **Dashboard** fail with an error, for example *Model declined to classify this email.*
 
 For some newer models, Anthropic can hand a declined request to a fallback model automatically. The log's model name shows which model answered.
 
-Each answer can be at most 16,000 tokens (less if the model's limit is lower). If Classify or Extract runs out, the step fails with *The model's answer was cut off*. Webhook (Agent) posts what it has and adds a warning.
+Each answer can be at most 16,000 tokens (less if the model's limit is lower). If Classify or Extract runs out, the step fails with *The model's answer was cut off*. Webhook (Agent) and Dashboard (Agent) post what they have and add a warning.
 
 ## Structured answers {#structured}
 
@@ -83,7 +83,7 @@ Press **Ask** on an AI step's line in the Inbox run log to ask the model about i
 
 ## Prompt helper {#prompt-helper}
 
-Not sure how to word an AI step's instructions? In the task editor, press **Prompt helper** next to the **Instructions** field of any AI step (Filter (Agent), Classify (Agent), Extract (Agent), Webhook (Agent)).
+Not sure how to word an AI step's instructions? In the task editor, press **Prompt helper** next to the **Instructions** field of any AI step (Filter (Agent), Classify (Agent), Extract (Agent), Webhook (Agent), Dashboard (Agent)).
 
 1. Say what you want, for example *"Rewrite this so the result is more structured."* If the field is empty, describe the instructions you want, for example *"Create instructions for structured, concise messages that get the point across."*
 2. Pick a **Model**. **Default** is the default model from [Settings](#account/default-model).

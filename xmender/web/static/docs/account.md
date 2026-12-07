@@ -75,7 +75,7 @@ To remove the app, uninstall it like any other app, or remove it from the home s
 
 | Page | What you do there | Who sees it |
 |---|---|---|
-| Dashboard | See your inboxes and whether their last check worked. | Everyone |
+| Dashboard | See your inboxes, whether their last check worked, and what your tasks posted. | Everyone |
 | Inbox | Check for mail now, read what every task did with each email, sorted into Gmail's tabs. | Everyone |
 | Tasks | Build and edit tasks. | Users with the **tasks** permission |
 | Integrations | Connect Gmail, Discord, HTTP webhooks and the Anthropic API. | Users with the **integrations** permission |

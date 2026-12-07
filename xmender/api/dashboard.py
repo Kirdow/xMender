@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..masking import mask_email
-from ..models import Email, FollowupSession, Integration, TaskRun, User, as_utc, utcnow
+from ..models import (
+    DashboardPost, Email, FollowupSession, Integration, TaskRun, User, as_utc, utcnow,
+)
 from ..services import followup, llm, timewindow, usage
 from ..services.steps import REGISTRY
 from ..services.accounts import anthropic_key
@@ -70,6 +72,19 @@ def emails(
     if before_id:
         q = q.where(Email.id < before_id)
     rows = list(db.scalars(q.order_by(Email.id.desc()).limit(limit)))
+    return {"emails": _email_dicts(db, user, rows)}
+
+
+@router.get("/emails/{email_id}")
+def email_one(email_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """One email with its runs, for links to mail outside the loaded Inbox list."""
+    e = db.get(Email, email_id)
+    if e is None or e.user_id != user.id:
+        raise HTTPException(404, "That email no longer exists.")
+    return {"email": _email_dicts(db, user, [e])[0]}
+
+
+def _email_dicts(db: Session, user: User, rows: list[Email]) -> list[dict]:
     runs: dict[int, list] = {}
     if rows:
         run_rows = list(db.scalars(
@@ -93,22 +108,61 @@ def emails(
                  "ask_steps": [s["step"] for s in r.log or [] if followup.can_follow_up(s)],
                  "sessions": sessions.get(r.id, [])}
             )
+    return [
+        {
+            "id": e.id,
+            "integration_id": e.integration_id,
+            "sender": e.sender,
+            "subject": e.subject,
+            "snippet": e.snippet,
+            "category": e.category or "primary",
+            "sent_at": as_utc(e.sent_at).isoformat() if e.sent_at else None,
+            "created_at": as_utc(e.created_at).isoformat() if e.created_at else None,
+            "runs": runs.get(e.id, []),
+        }
+        for e in rows
+    ]
+
+
+@router.get("/posts")
+def posts(
+    limit: int = Query(20, ge=1, le=100),
+    before_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Dashboard posts written by dashboard action steps, newest first."""
+    q = select(DashboardPost, Email).join(Email, Email.id == DashboardPost.email_id).where(
+        DashboardPost.user_id == user.id
+    )
+    if before_id:
+        q = q.where(DashboardPost.id < before_id)
+    rows = db.execute(q.order_by(DashboardPost.id.desc()).limit(limit + 1)).all()
     return {
-        "emails": [
+        "posts": [
             {
-                "id": e.id,
-                "integration_id": e.integration_id,
-                "sender": e.sender,
-                "subject": e.subject,
-                "snippet": e.snippet,
-                "category": e.category or "primary",
-                "sent_at": as_utc(e.sent_at).isoformat() if e.sent_at else None,
-                "created_at": as_utc(e.created_at).isoformat() if e.created_at else None,
-                "runs": runs.get(e.id, []),
+                "id": p.id,
+                "task_id": p.task_id,
+                "task_name": p.task_name,
+                "title": p.title,
+                "body": p.body,
+                "created_at": as_utc(p.created_at).isoformat() if p.created_at else None,
+                "email": {"id": e.id, "subject": e.subject, "sender": e.sender,
+                          "category": e.category or "primary"},
             }
-            for e in rows
-        ]
+            for p, e in rows[:limit]
+        ],
+        "more": len(rows) > limit,
     }
+
+
+@router.delete("/posts/{post_id}")
+def delete_post(post_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = db.get(DashboardPost, post_id)
+    if p is None or p.user_id != user.id:
+        raise HTTPException(404, "That post no longer exists.")
+    db.delete(p)
+    return {"ok": True}
 
 
 @router.post("/poll")

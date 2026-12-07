@@ -17,6 +17,8 @@ Every filter also outputs `matched` (`true` or `false`, after **Invert** is appl
 | [Extract (Agent)](#steps/extract_agent) | Agent | Yes | one per field you define |
 | [Webhook (Agent)](#steps/webhook_agent) | Action | Yes | none |
 | [Template post (Discord)](#steps/template_post) | Action | No | none |
+| [Dashboard (Agent)](#steps/dashboard_agent) | Action | Yes | none |
+| [Template post (Dashboard)](#steps/dashboard_post) | Action | No | none |
 | [HTTP webhook](#steps/http_post) | Action | No | `status` |
 
 ## Filters {#filters}
@@ -214,7 +216,7 @@ The values are checked and converted by xMender even when the model already foll
 
 ## Actions {#actions}
 
-Actions send something out. Their log outcome is **sent**.
+Actions send something out, or post it to your own [Dashboard](#activity/posts). Their log outcome is **sent**.
 
 ### Webhook (Agent) {#webhook_agent}
 
@@ -243,6 +245,31 @@ Posts a Discord embed built from your own templates. No AI, free, predictable.
 | Footer | Optional template, up to 500 characters. |
 
 All three fields accept [placeholders](#placeholders). The **Placeholders** list below the fields shows every value you can use; click one to insert it where the cursor was. Nobody is ever pinged. The log shows the message as it was sent.
+
+### Dashboard (Agent) {#dashboard_agent}
+
+An AI model writes a post about the email for your own Dashboard, following your instructions. It works like [Webhook (Agent)](#steps/webhook_agent), but the post stays inside xMender instead of going to Discord, so no Discord webhook is needed. Instructions written for Webhook (Agent) work here unchanged.
+
+| Field | Meaning |
+|---|---|
+| Instructions | Required. What the post should say, for example *"Summarise in 2 bullet points and list any due dates."* |
+| Post title | **Default**: no title; the post shows the email's subject above the text anyway. **Written by the model**: the model also writes a short title (up to about 80 characters) in the same call; if it forgets, the post has no title and the log shows a warning. **Template**: a title [template](#placeholders) such as `{{email.subject}}`. |
+| Attachments, Model | As for every agent step. |
+
+The post appears under [Posts](#activity/posts) on the Dashboard once the task has run. Discord markdown works (`**bold**`, lists, headings, links, `||spoilers||`). The model keeps it under about 3500 characters; longer text is cut at 8000. The log shows the model's reply.
+
+As with Webhook (Agent), the model is told not to copy links, contact details or calls to action from the email unless your instructions ask for them.
+
+### Template post (Dashboard) {#dashboard_post}
+
+Posts to your own Dashboard, built from your own templates. No AI, free, predictable. Same idea as [Template post (Discord)](#steps/template_post) without a webhook.
+
+| Field | Meaning |
+|---|---|
+| Title | Optional template, up to 500 characters. Empty means no title; the email's subject is shown above every post anyway. Titles are cut at 256 characters. |
+| Message | Required template, up to 4000 characters. Discord markdown works (`**bold**`, lists, links). |
+
+Both fields accept [placeholders](#placeholders). The post appears under [Posts](#activity/posts) on the Dashboard. The log shows the message as it was posted.
 
 ### HTTP webhook {#http_post}
 
