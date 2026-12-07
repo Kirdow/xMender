@@ -153,8 +153,10 @@ def complete(
     user: str | list[dict],
     *,
     output_schema: dict | None = None,
+    history: list[dict] | None = None,
 ) -> LLMResult:
     """One Messages call. `user` is text or a list of content blocks.
+    `history` are earlier turns ({role, content}) placed before it.
 
     With `output_schema`, structured outputs are requested when the model
     supports them; otherwise (or if the API rejects them) the call goes ahead
@@ -170,7 +172,7 @@ def complete(
         model=model,
         max_tokens=max_tokens,
         system=system,
-        messages=[{"role": "user", "content": user}],
+        messages=[*(history or []), {"role": "user", "content": user}],
     )
     use_fallback = model in _FALLBACK_MODELS
     use_schema = output_schema is not None and info.structured_outputs is not False

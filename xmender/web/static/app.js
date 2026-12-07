@@ -45,6 +45,7 @@ const ICONS = {
   people: ['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M23 21v-2a4 4 0 0 0-3-3.9', 'M16 3.1a4 4 0 0 1 0 7.8'],
   info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-4', 'M12 8h.01'],
   forums: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+  chat: ['M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z', 'M8 11h.01', 'M12 11h.01', 'M16 11h.01'],
   tasks: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4 6l1 1 2-2', 'M4 12l1 1 2-2', 'M4 18l1 1 2-2'],
   integrations: ['M8 12h8', 'M6 8a4 4 0 0 0 0 8h2', 'M18 8a4 4 0 0 1 0 8h-2'],
   settings: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.4H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
@@ -234,6 +235,7 @@ window.addEventListener('hashchange', () => { if (S.me) route(); else boot(); })
 const ROUTES = [
   { path: 'dashboard', label: 'Dashboard', icon: 'dashboard', view: viewDashboard },
   { path: 'inbox', label: 'Inbox', icon: 'inbox', view: viewInbox },
+  { path: 'sessions', label: 'Sessions', icon: 'chat', view: viewSessions },
   { path: 'tasks', label: 'Tasks', icon: 'tasks', view: viewTasks, perm: 'tasks' },
   { path: 'integrations', label: 'Integrations', icon: 'integrations', view: viewIntegrations, perm: 'integrations' },
   { path: 'usage', label: 'Usage', icon: 'usage', view: viewUsage },
@@ -678,7 +680,8 @@ function mailCard(m, st) {
       h('div', { class: 'step-line' }, h('span', { class: 'n' }, s.step ? s.step + '.' : '↳'),
         h('span', {}, s.label), h('span', { class: `chip ${OUTCOME_CHIP[s.outcome] || ''}` }, s.outcome || '?'),
         h('span', { class: 'detail' }, s.detail || '', s.model ? ` · ${s.model}` : '', s.attachments ? ` · read ${s.attachments.join(', ')}` : '', s.warning ? ` · ${s.warning}` : '',
-          s.usage ? h('span', { title: exactUsd(s.usage.cost_nanousd) }, ` · ${fmtNum(s.usage.input_tokens)} in / ${fmtNum(s.usage.output_tokens)} out · ${fmtUsd(s.usage.cost_nanousd)}`) : null)),
+          s.usage ? h('span', { title: exactUsd(s.usage.cost_nanousd) }, ` · ${fmtNum(s.usage.input_tokens)} in / ${fmtNum(s.usage.output_tokens)} out · ${fmtUsd(s.usage.cost_nanousd)}`) : null),
+        (r.ask_steps || []).includes(s.step) ? stepAsk(m, r, s) : null),
       s.response ? h('pre', { class: 'response' }, s.response) : null,
     ]))) : h('div', { class: 'muted small' }, 'No task ran on this email.'));
   const open = !!(m.snippet && st.snippet);
@@ -704,7 +707,7 @@ function mailCard(m, st) {
   };
   const toggleLog = () => { log.classList.toggle('hidden'); syncChips(); };
   const card = h('div', { class: 'card mail', tabindex: '0', dataset: { id: m.id },
-    onclick: (e) => { if (!e.target.closest('pre, .snippet')) toggleLog(); },
+    onclick: (e) => { if (!e.target.closest('pre, .snippet, .step-ask')) toggleLog(); },
     onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) toggleLog(); } },
   h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, m.subject || '(no subject)'),
     h('div', { class: 'mail-meta' }, h('span', { class: 'card-sub', dataset: { ts: m.created_at || '' } }, fmtTime(m.created_at)), toggle)),
@@ -714,6 +717,146 @@ function mailCard(m, st) {
   log);
   syncChips();
   return card;
+}
+
+// ── Follow-up sessions ──────────────────────────────────────────────────────
+
+// Ask button (plus links to sessions already started) on an AI step of a run.
+function stepAsk(m, r, s) {
+  const mine = (r.sessions || []).filter((x) => x.step === s.step);
+  return h('span', { class: 'step-ask' },
+    mine.length ? h('a', { href: `#/sessions/${mine[0].id}`, class: 'chip aqua', title: 'Open the latest follow-up session about this step' },
+      mine.length > 1 ? `${mine.length} sessions` : 'session') : null,
+    h('button', { type: 'button', class: 'ghost small', title: 'Ask the model a follow-up question about this step',
+      onclick: (e) => { e.stopPropagation(); askModal(m, r, s); } }, icon(ICONS.chat), 'Ask'));
+}
+
+const ASK_SUGGESTIONS = [
+  'What in the email led you to this result?',
+  'Which details weighed most, and what would have changed the outcome?',
+  'How could I word my instructions so this is handled the way I want?',
+];
+
+async function askModal(m, r, s) {
+  const q = h('textarea', { maxlength: 4000, placeholder: 'For example: Which parts of the email made you decide this?' });
+  const sel = h('select', {}, h('option', { value: s.model || '' }, s.model ? `${s.model} (used by the step)` : 'Default model'));
+  let picked = sel;
+  getModels().then((ms) => {
+    if (!ms.models.length) return;
+    const ns = modelSelect(ms.models, s.model || ms.default_model);
+    if (s.model) [...ns.options].find((o) => o.value === s.model)?.append(' · used by the step');
+    sel.replaceWith(ns);
+    picked = ns;
+  }).catch(() => {});
+  const body = h('div', {},
+    h('div', { class: 'card-sub mb' }, `${r.task_name} · step ${s.step} ${s.label} · ${s.outcome}`),
+    field('Question', q, 'The model sees what the step saw and its own reply, and knows this is a neutral request to explain, not a challenge.'),
+    h('div', { class: 'chips ask-suggest' }, ASK_SUGGESTIONS.map((t) =>
+      h('button', { type: 'button', class: 'chip', onclick: () => { q.value = t; q.focus(); } }, t))),
+    h('div', { class: 'mt' }, field('Model', sel, 'Defaults to the model that ran the step. Follow-ups are billed like any other call.')));
+  modal('Ask about this step', `About “${m.subject || '(no subject)'}”`, body, (close) => {
+    const ask = h('button', { class: 'primary', onclick: () => withBusy(ask, async () => {
+      if (!q.value.trim()) { toast('Write a question first.', 'err'); return; }
+      try {
+        const res = await api('POST', '/api/sessions', { run_id: r.id, step: s.step, question: q.value.trim(), model: picked.value || null });
+        close();
+        for (const n of res.notes || []) toast(`Note: ${n}.`);
+        location.hash = `#/sessions/${res.id}`;
+      } catch (e) { toast(e.message, 'err'); }
+    }) }, 'Ask');
+    return [h('button', { onclick: close }, 'Cancel'), ask];
+  });
+  q.focus();
+}
+
+async function viewSessions(main, rest) {
+  if (rest[0]) return viewSession(main, Number(rest[0]));
+  const list = h('div', {});
+  page(main, 'Sessions', 'Follow-up questions about AI steps. Start one with Ask on a step in the Inbox run log.', null, list);
+  let data;
+  try { data = await api('GET', '/api/sessions'); } catch (e) { toast(e.message, 'err'); return; }
+  if (!data.sessions.length) {
+    list.replaceChildren(h('div', { class: 'empty' }, 'No sessions yet. Open a run log in the ', h('a', { href: '#/inbox' }, 'Inbox'),
+      ' and press Ask on an AI step to ask why it decided what it did.'));
+    return;
+  }
+  list.replaceChildren(...data.sessions.map((x) => h('a', { class: 'card accent-aqua session-link', href: `#/sessions/${x.id}` },
+    h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, x.title || '(untitled)'),
+      h('span', { class: 'card-sub', dataset: { ts: x.updated_at || '' } }, fmtTime(x.updated_at))),
+    h('div', { class: 'card-sub' }, x.email_subject || '(no subject)'),
+    h('div', { class: 'chips' }, h('span', { class: 'chip' }, x.task_name), h('span', { class: 'chip lime' }, `${x.step}. ${x.step_label}`),
+      h('span', { class: 'chip' }, `${Math.ceil(x.messages / 2)} question${x.messages > 2 ? 's' : ''}`)))));
+}
+
+function sessionMessage(m) {
+  const you = m.role === 'user';
+  return h('div', { class: `msg ${you ? 'msg-user' : 'msg-bot'}` },
+    h('div', { class: 'msg-head' }, you ? 'You' : (m.model || 'model'),
+      h('span', { class: 'muted' }, ' · ', fmtTime(m.created_at)),
+      m.usage ? h('span', { class: 'muted', title: exactUsd(m.usage.cost_nanousd) },
+        ` · ${fmtNum(m.usage.input_tokens)} in / ${fmtNum(m.usage.output_tokens)} out · ${fmtUsd(m.usage.cost_nanousd)}`) : null),
+    h('div', { class: 'msg-text' }, m.text));
+}
+
+async function viewSession(main, id) {
+  let s;
+  try { s = await api('GET', `/api/sessions/${id}`); } catch (e) { toast(e.message, 'err'); location.hash = '#/sessions'; return; }
+  const c = s.context;
+  const thread = h('div', { class: 'thread' });
+  const q = h('textarea', { maxlength: 4000, placeholder: 'Ask a follow-up question… (Ctrl+Enter sends)' });
+  const lastModel = () => [...s.messages].reverse().find((m) => m.role === 'assistant' && m.model)?.model || c.model || '';
+  let sel = h('select', {}, h('option', { value: lastModel() }, lastModel() || 'Default model'));
+  const selBox = h('div', { class: 'grow' }, sel);
+  getModels().then((ms) => { if (ms.models.length) { const ns = modelSelect(ms.models, lastModel() || ms.default_model); sel.replaceWith(ns); sel = ns; } }).catch(() => {});
+  const send = h('button', { class: 'primary', onclick: () => withBusy(send, ask) }, 'Send');
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !send.disabled) { e.preventDefault(); send.click(); } });
+
+  function draw() {
+    thread.replaceChildren(...s.messages.map(sessionMessage));
+  }
+  async function ask() {
+    const text = q.value.trim();
+    if (!text) { toast('Write a question first.', 'err'); return; }
+    const pending = [sessionMessage({ role: 'user', text, created_at: new Date().toISOString() }),
+      h('div', { class: 'msg msg-bot pending' }, h('span', { class: 'spin' }), ' Thinking…')];
+    thread.append(...pending);
+    main.scrollTop = main.scrollHeight;
+    try {
+      s = await api('POST', `/api/sessions/${id}/messages`, { question: text, model: sel.value || null });
+      q.value = '';
+      for (const n of s.notes || []) toast(`Note: ${n}.`);
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+    draw();
+    main.scrollTop = main.scrollHeight;
+  }
+  async function remove() {
+    if (!await confirmDialog('Delete session', 'Delete this follow-up session and its messages? The task run is not affected.', 'Delete', true)) return;
+    try { await api('DELETE', `/api/sessions/${id}`); location.hash = '#/sessions'; } catch (e) { toast(e.message, 'err'); }
+  }
+
+  const seen = c.full ? h('details', { class: 'step-seen' }, h('summary', {}, 'What the step saw'),
+    h('div', { class: 'hint' }, 'The exact system prompt and message the step sent. Follow-ups resend these.'),
+    h('pre', { class: 'response' }, c.system || ''), h('pre', { class: 'response' }, c.user || '')) : null;
+  page(main, s.title || 'Session', `${s.task_name} · step ${s.step} ${s.step_label}`,
+    [h('button', { onclick: () => { location.hash = '#/sessions'; } }, 'All sessions'), h('button', { class: 'danger', onclick: remove }, 'Delete')],
+    h('div', { class: 'card accent-lime' },
+      h('div', { class: 'card-title' }, s.email_subject || '(no subject)'),
+      h('div', { class: 'card-sub' }, s.email_sender),
+      h('div', { class: 'chips' }, h('span', { class: `chip ${OUTCOME_CHIP[c.outcome] || ''}` }, c.outcome || '?'),
+        c.detail ? h('span', { class: 'chip' }, c.detail) : null, c.model ? h('span', { class: 'chip' }, c.model) : null,
+        c.attachments.length ? h('span', { class: 'chip' }, 'read ' + c.attachments.join(', ')) : null,
+        s.run_id ? null : h('span', { class: 'chip pink', title: 'The task run was deleted; this session keeps its own copy.' }, 'run deleted')),
+      h('div', { class: 'small muted mt' }, 'Step reply'),
+      h('pre', { class: 'response flush' }, c.response || '(no reply recorded)'),
+      seen,
+      c.full ? null : h('div', { class: 'callout mt mb0' }, 'This run is from before xMender kept full prompts. The model only gets the sender, subject, a short snippet and the reply above, so it cannot see the full email. ', docsLink('sessions/older-runs', 'More'))),
+    thread,
+    h('div', { class: 'card composer' }, q, h('div', { class: 'btn-row mt' }, selBox, send)));
+  draw();
+  main.scrollTop = main.scrollHeight;
+  q.focus({ preventScroll: true });
 }
 
 // ── Integrations ────────────────────────────────────────────────────────────

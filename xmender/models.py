@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -153,6 +154,10 @@ class Email(Base):
     # Gmail inbox tab (gmail.CATEGORIES); None when unknown, shown as Primary.
     category: Mapped[str | None] = mapped_column(String(16), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The full message as received (zlib-compressed RFC 822 bytes), kept so
+    # follow-up questions can resend the attachments a step read. NULL for
+    # mail stored before follow-ups existed.
+    raw: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
@@ -172,6 +177,76 @@ class TaskRun(Base):
     # condition was not met, so no step ran.
     status: Mapped[str] = mapped_column(String(16))
     log: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StepPrompt(Base):
+    """What an agent step sent to the model and got back, in full, so a
+    follow-up question can show the model exactly what it had."""
+
+    __tablename__ = "step_prompts"
+    __table_args__ = (UniqueConstraint("task_run_id", "step"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_run_id: Mapped[int] = mapped_column(ForeignKey("task_runs.id", ondelete="CASCADE"))
+    step: Mapped[int] = mapped_column(Integer)
+    model: Mapped[str] = mapped_column(String(128), default="")
+    system: Mapped[str] = mapped_column(Text, default="")
+    # Text part of the user turn; attachment blocks are rebuilt from Email.raw.
+    user: Mapped[str] = mapped_column(Text, default="")
+    response: Mapped[str] = mapped_column(Text, default="")
+    # Attachment names that were sent as document/image blocks.
+    attachments: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FollowupSession(Base):
+    """A conversation with the model about one agent step of a task run. The
+    step's context is copied in, so the session outlives the run and email."""
+
+    __tablename__ = "followup_sessions"
+    __table_args__ = (Index("ix_followup_sessions_user_updated", "user_id", "updated_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    task_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("task_runs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    email_id: Mapped[int | None] = mapped_column(
+        ForeignKey("emails.id", ondelete="SET NULL"), nullable=True
+    )
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    step: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    task_name: Mapped[str] = mapped_column(String(128), default="")
+    step_type: Mapped[str] = mapped_column(String(32), default="")
+    step_label: Mapped[str] = mapped_column(String(128), default="")
+    email_subject: Mapped[str] = mapped_column(Text, default="")
+    email_sender: Mapped[str] = mapped_column(String(512), default="")
+    # Snapshot: system, user, response, model, attachments, outcome, detail,
+    # full (False when the run predates stored prompts).
+    context: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Tag suffix for the operator's follow-up messages in the prompt.
+    nonce: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FollowupMessage(Base):
+    __tablename__ = "followup_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("followup_sessions.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(16))  # user | assistant
+    text: Mapped[str] = mapped_column(Text, default="")
+    # Assistant only: the model that answered and its usage
+    # ({input_tokens, output_tokens, cost_nanousd}).
+    model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    usage: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

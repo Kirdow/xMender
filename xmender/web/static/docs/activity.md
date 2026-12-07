@@ -77,5 +77,7 @@ The details can include:
 
 A box under the line shows the full output: the AI's reply, the values Extract found, the Discord message as sent, or the HTTP body as sent (cut after 4,000 characters).
 
+AI steps that ran have an **Ask** button at the end of their line. Use it to ask the model why it decided what it did; the conversation opens on the **Sessions** page. A **session** chip next to it opens the session already started about that step. See [Follow-up sessions](#sessions).
+
 > [!tip]
-> When a task does not do what you expect, open the email on the Inbox page first. The run log shows exactly which step stopped it and why.
+> When a task does not do what you expect, open the email on the Inbox page first. The run log shows exactly which step stopped it and why. If an AI step's reason is unclear, press **Ask** on its line.

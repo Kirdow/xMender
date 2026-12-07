@@ -77,7 +77,8 @@ and logs name only the host, never the URL or header values.
   2. A missing cursor or a changed UIDVALIDITY resets the cursor to "now"
      without processing, so only mail arriving after connect is handled.
   3. At most `XMENDER_POLL_BATCH_SIZE` messages are processed per poll.
-  4. Each message is parsed and stored as an `Email`; the unique key
+  4. Each message is parsed and stored as an `Email` (with `raw`: the
+     zlib-compressed message, deferred column, for follow-ups); the unique key
      `(integration_id, uidvalidity, uid)` makes re-fetches harmless.
   5. The cursor advances per message.
   6. Each enabled task for that inbox runs, parents before chained tasks

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, version
-from .api import auth, dashboard, integrations, tasks, users
+from .api import auth, dashboard, integrations, sessions, tasks, users
 from .bootstrap import ensure_admin
 from .db import run_migrations
 from .services.poller import poller
@@ -60,7 +60,8 @@ def create_app(*, start_poller: bool = True) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
-    for r in (auth.router, users.router, integrations.router, tasks.router, dashboard.router):
+    for r in (auth.router, users.router, integrations.router, tasks.router, dashboard.router,
+              sessions.router):
         app.include_router(r)
 
     # Public: the page footer shows it on the login and /docs pages too.

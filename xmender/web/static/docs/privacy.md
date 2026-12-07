@@ -5,8 +5,9 @@
 | Data | Kept |
 |---|---|
 | Passwords, App Passwords, API keys, webhook URLs and header values | Encrypted. Never shown again after saving. Your own login password is stored only as a one-way hash. |
-| Processed emails | Sender, recipients, subject, date and the first 300 characters of text. **Not** the full body and not attachments. |
-| Run logs | What each step did, including AI replies and the messages or bodies that were sent (up to 4,000 characters each). |
+| Processed emails | Sender, recipients, subject, date, the first 300 characters of text, and the **whole message as received** (compressed, including attachments), so [follow-up questions](#sessions) can resend what an AI step read. Mail processed before follow-ups existed has no stored message. |
+| Run logs | What each step did, including AI replies and the messages or bodies that were sent (up to 4,000 characters each). For AI steps also the full prompt sent to the model and its full reply. |
+| Follow-up sessions | Your questions, the answers, and a copy of what the step saw (prompt and reply). |
 | Usage | Tokens and cost per AI call. |
 
 If you [install xMender as an app](#account/install), your device keeps a copy of the app's own files (page layout, scripts, icons and docs pages) so it can open without a connection. Mail, tasks, settings and anything from your account are never stored there.
@@ -17,7 +18,7 @@ Your inbox itself is opened read-only: xMender never marks, moves, labels or del
 
 | Where | What |
 |---|---|
-| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), the body, and attachments if you allowed them). Steps without AI send nothing to Anthropic. |
+| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), Gmail's delivery checks, the body, and attachments if you allowed them). Steps without AI send nothing to Anthropic. For each **follow-up question**: the same again, plus the conversation so far. |
 | Discord | The message your step posts. |
 | HTTP webhooks | The body you wrote, with placeholders filled in. |
 | Google | Only the login and mail check for your inbox. |
@@ -41,4 +42,5 @@ Connected Gmail addresses are shown masked (`j*****e@gmail.com`), and the Anthro
 
 - Delete a task: its past runs stay on the Inbox page.
 - Delete a Gmail inbox: its processed-mail history and runs are deleted with it.
+- Follow-up sessions keep their own copy of what the step saw, so they stay when the task, run or inbox is deleted. Delete a session on its page.
 - An admin deleting your account removes everything that belongs to it.

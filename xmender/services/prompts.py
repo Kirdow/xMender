@@ -17,6 +17,7 @@ import secrets
 from dataclasses import dataclass
 
 from .gmail import ParsedEmail
+from .signals import auth_details
 
 FILTER_MATCH = "FILTER MATCH"
 # Mirrors discord.EMBED_TITLE (not imported to keep prompts free of I/O modules).
@@ -52,7 +53,46 @@ def _email_block(mail: ParsedEmail, nonce: str) -> str:
         f"Attachments: {attachments}\n"
         f"Body:\n{body}{note}"
     )
-    return f"<email_{nonce}>\n{_clean(fields, nonce)}\n</email_{nonce}>"
+    return f"<email_{nonce}>\n{_clean(fields, nonce)}\n</email_{nonce}>\n\n{_delivery_block(mail, nonce)}"
+
+
+_METHOD_LABEL = {
+    "spf": ("SPF", "envelope sender domain (\"mailed-by\")"),
+    "dkim": ("DKIM", "signing domain (\"signed-by\")"),
+    "dmarc": ("DMARC", "From domain it was checked for"),
+}
+
+
+def _delivery_block(mail: ParsedEmail, nonce: str) -> str:
+    """Gmail's own SPF/DKIM/DMARC verdicts, outside the untrusted email block.
+    Only the topmost Authentication-Results header from Gmail is used (see
+    signals.auth_details); senders cannot add one above it."""
+    checks = auth_details(mail)
+    head = (
+        "DELIVERY CHECKS (added by xMender from the Authentication-Results header Gmail's own "
+        "servers wrote when the email arrived; this is not text from the sender):"
+    )
+    lines: list[str] = []
+    for c in checks or []:
+        if c["method"] not in _METHOD_LABEL:
+            continue
+        name, what = _METHOD_LABEL[c["method"]]
+        dom = _clean(c["domain"], nonce)
+        lines.append(f"- {name}: {c['result']}" + (f"; {what}: {dom}" if dom else ""))
+    if not lines:
+        lines.append("- Not available: Gmail added no authentication results to this email.")
+    lines.append(
+        "- Recipient: the email was delivered to the operator's own Gmail inbox; the operator's "
+        "address in To/Cc is the recipient, not the sender."
+    )
+    note = (
+        "How to read these: a pass proves which domain sent or signed the email, not that the "
+        "domain is honest, so still check the domains themselves (look-alikes such as "
+        "paypa1.com pass for their own domain). Companies often send through a mailing service "
+        "that uses its own envelope (\"mailed-by\") domain; when DKIM and DMARC pass for the "
+        "From domain, the From domain's owner authorised the email."
+    )
+    return head + "\n" + "\n".join(lines) + "\n" + note
 
 
 def _instructions_block(instructions: str, nonce: str) -> str:

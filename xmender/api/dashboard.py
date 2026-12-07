@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..masking import mask_email
-from ..models import Email, Integration, TaskRun, User, as_utc, utcnow
-from ..services import llm, timewindow, usage
+from ..models import Email, FollowupSession, Integration, TaskRun, User, as_utc, utcnow
+from ..services import followup, llm, timewindow, usage
 from ..services.steps import REGISTRY
 from ..services.accounts import anthropic_key
 from ..services.poller import poller
@@ -72,12 +72,26 @@ def emails(
     rows = list(db.scalars(q.order_by(Email.id.desc()).limit(limit)))
     runs: dict[int, list] = {}
     if rows:
-        for r in db.scalars(
+        run_rows = list(db.scalars(
             select(TaskRun).where(TaskRun.email_id.in_([e.id for e in rows])).order_by(TaskRun.id)
-        ):
+        ))
+        # Follow-up sessions per run: {run id: [{id, step}]}, newest first.
+        sessions: dict[int, list] = {}
+        if run_rows:
+            for s in db.scalars(
+                select(FollowupSession).where(
+                    FollowupSession.user_id == user.id,
+                    FollowupSession.task_run_id.in_([r.id for r in run_rows]),
+                ).order_by(FollowupSession.updated_at.desc())
+            ):
+                sessions.setdefault(s.task_run_id, []).append({"id": s.id, "step": s.step})
+        for r in run_rows:
             runs.setdefault(r.email_id, []).append(
                 {"id": r.id, "task_id": r.task_id, "task_name": r.task_name, "status": r.status,
-                 "notable": _notable(r.log), "log": r.log}
+                 "notable": _notable(r.log), "log": r.log,
+                 # Steps that take follow-up questions, and sessions already started.
+                 "ask_steps": [s["step"] for s in r.log or [] if followup.can_follow_up(s)],
+                 "sessions": sessions.get(r.id, [])}
             )
     return {
         "emails": [

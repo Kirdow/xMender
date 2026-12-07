@@ -1,6 +1,6 @@
 # Usage and cost
 
-The **Usage** page shows how many AI tokens your tasks used and what that cost. Only [AI steps](#ai) cost anything; filters, Template post and HTTP webhook are free.
+The **Usage** page shows how many AI tokens your tasks used and what that cost. Only [AI steps](#ai) and [follow-up questions](#sessions) cost anything; filters, Template post and HTTP webhook are free.
 
 ## Periods {#periods}
 
@@ -17,7 +17,7 @@ Admins also get an **All users** switch to see everyone's usage together.
 | Input tokens | Everything sent to the model, including the email, instructions and attachments. Cached tokens are listed separately below the number when there are any. |
 | Output tokens | What the model wrote. |
 
-Below are three tables: **By model** (with the price per million input and output tokens), **By task** and **By day**.
+Below are three tables: **By model** (with the price per million input and output tokens), **By task** and **By day**. [Follow-up questions](#sessions) are listed under **By task** as **Follow-up · Task name**.
 
 ## How cost is calculated {#calculation}
 

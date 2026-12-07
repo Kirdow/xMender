@@ -194,6 +194,48 @@ def test_usage_report(admin):
     assert step["usage"]["cost_nanousd"] == 6_076_000
 
 
+def test_followup_sessions(admin, monkeypatch):
+    feed = admin.get("/api/emails").json()["emails"]
+    run = feed[0]["runs"][0]
+    assert run["ask_steps"] == [1] and run["sessions"] == []
+
+    monkeypatch.setattr(llm, "list_models", lambda key, refresh=False: [llm.ModelInfo("claude-opus-5-5", "Claude Opus 5.5", 128000)])
+    calls = []
+    attempt = llm.UsageAttempt("claude-opus-5-5", pricing.Tokens(input=100, output=10))
+
+    def fake(key, model, system, user, history=None, **kw):
+        calls.append((model, system, user, history))
+        return llm.LLMResult(f"answer {len(calls)}", "end_turn", model, usage=(attempt,))
+
+    monkeypatch.setattr(llm, "complete", fake)
+    assert admin.post("/api/sessions", json={"run_id": run["id"], "step": 9, "question": "why?"}).status_code == 400
+    r = admin.post("/api/sessions", json={"run_id": run["id"], "step": 1, "question": "Why this text?"})
+    assert r.status_code == 200, r.text
+    s = r.json()
+    assert s["title"] == "Why this text?" and s["context"]["full"] is True
+    assert [m["role"] for m in s["messages"]] == ["user", "assistant"]
+    assert s["messages"][1]["text"] == "answer 1" and s["messages"][1]["usage"]["input_tokens"] == 100
+    model, system, user, history = calls[0]
+    # the step's own prompt and reply come first, then the wrapped question
+    assert "Webhook (Agent)" in system and "FOLLOW-UP MODE" in system
+    assert "DELIVERY CHECKS" in system and "Invoice 7" in system
+    assert history[0]["role"] == "user" and history[1] == {"role": "assistant", "content": "Invoice 7 for $10"}
+    assert user.startswith("<operator_followup_") and "Why this text?" in user
+
+    r = admin.post(f"/api/sessions/{s['id']}/messages", json={"question": "And then?"}).json()
+    assert len(r["messages"]) == 4 and calls[1][0] == "claude-opus-5-5"
+    assert "Why this text?" in calls[1][3][2]["content"] and calls[1][3][3]["content"] == "answer 1"
+
+    lst = admin.get("/api/sessions").json()["sessions"]
+    assert lst[0]["id"] == s["id"] and lst[0]["messages"] == 4
+    assert admin.get("/api/emails").json()["emails"][0]["runs"][0]["sessions"] == [{"id": s["id"], "step": 1}]
+    rows = admin.get("/api/usage?period=all").json()["tasks"]
+    assert any(t["task"].startswith("Follow-up · ") and t["requests"] == 2 for t in rows)
+
+    assert admin.delete(f"/api/sessions/{s['id']}").status_code == 200
+    assert admin.get(f"/api/sessions/{s['id']}").status_code == 404
+
+
 def test_my_settings_partial_update(admin):
     me = admin.put("/api/me/settings", json={"timezone": "Europe/Stockholm"}).json()["user"]
     # sending only the time zone keeps the default model

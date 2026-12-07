@@ -24,6 +24,7 @@
       "title": "Results",
       "sections": [
         { "id": "activity", "title": "Dashboard, Inbox and run log", "file": "activity.md" },
+        { "id": "sessions", "title": "Follow-up sessions", "file": "sessions.md" },
         { "id": "usage", "title": "Usage and cost", "file": "usage.md" }
       ]
     },

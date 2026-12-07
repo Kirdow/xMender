@@ -55,6 +55,25 @@ signatures, model IDs and parameters drift; verify rather than recall.
   in the user text: they are untrusted email data.
 - The email body is capped at `BODY_CHAR_LIMIT`, with an explicit
   truncation note.
+- `_email_block` is followed by `_delivery_block`: Gmail's SPF/DKIM/DMARC
+  verdicts with their domains (`signals.auth_details`, topmost
+  `mx.google.com` Authentication-Results only), outside the untrusted tags,
+  plus a note that the operator is the recipient. Docs: `ai.md#delivery-checks`.
+
+## Follow-up sessions (`services/followup.py`, `api/sessions.py`)
+
+- Replays the step: original system prompt + a `FOLLOW-UP MODE` section
+  (run is over, neutral non-adversarial request to explain, old output
+  format void, reasoning is a reconstruction), then user turn (stored text,
+  attachments rebuilt from `Email.raw` via `named_attachment_blocks`),
+  assistant turn (stored reply), earlier Q/A, new question. Questions are
+  wrapped in `<operator_followup_{nonce}>` (per-session nonce, stripped from
+  content). `llm.complete(..., history=)` sends the earlier turns.
+- Runs without a `StepPrompt` (older mail) get `_legacy_system`: subject,
+  sender, snippet, logged reply, and a statement that the rest is missing.
+- `FollowupSession.context` is a snapshot, so sessions survive deletion of
+  the run, email or task (FKs are SET NULL).
+- Usage is recorded with `source="followup"`, `task_name="Follow-up · <task>"`.
 - Discord posts always send `allowed_mentions: {"parse": []}`.
 
 ## API usage and cost (`services/pricing.py`, `services/usage.py`)

@@ -36,6 +36,9 @@ description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanill
   `switchEl()`, `page()`, `modelSelect()`, `holdToReveal()`.
 - Gmail addresses and the Anthropic key are shown masked; the
   hold-to-reveal eye exists only on Integrations. Never add another reveal.
+- Follow-ups: `stepAsk()` (Ask button / session chip on run-log lines; the
+  mail card ignores clicks inside `.step-ask`), `askModal()`, and the
+  `#/sessions` / `#/sessions/ID` views (`viewSessions`, `viewSession`).
 - Step editor: per step type `STEP_DEFAULTS`, `STEP_FORMS`, `STEP_NAME_BASE`,
   `STEP_OUTPUTS`; conditions `COND_OPS`; placeholders `EMAIL_FIELDS` (must
   equal the backend list; `test_docs.py` checks). Chain helpers

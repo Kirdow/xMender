@@ -16,9 +16,24 @@ For every agent step, the model receives:
 
 - your **instructions** (and for Classify and Extract, your categories or fields);
 - the email's **From, To, Cc, Date, Subject**, the **list of attachments** (name, type and size) and the **text body**. Bodies longer than 60,000 characters are cut, and the model is told so;
+- the **delivery checks** Gmail made when the email arrived (see below);
 - the attachments themselves, only if the step's **Attachments** setting allows it (see below).
 
 It does **not** see Gmail labels or category, other headers, or what earlier steps found. Instructions are not templates; to act on an earlier result, use a [Run this step](#step-options/run-this-step) condition instead.
+
+## Delivery checks {#delivery-checks}
+
+When Gmail receives an email, it checks whether the sending server and signature really belong to the domains the email claims (SPF, DKIM and DMARC) and records the result in a header. xMender reads Gmail's own record (never one the sender could have added) and gives it to the model **outside** the email, marked as trustworthy:
+
+| Check | What the model is told |
+|---|---|
+| SPF | pass/fail, and the envelope sender domain (Gmail's **mailed-by**) |
+| DKIM | pass/fail, and the signing domain (Gmail's **signed-by**) |
+| DMARC | pass/fail, and the From domain it was checked for |
+
+It is also told that the email was delivered to your own inbox, so your address in To or Cc is you, the recipient. And that a pass only proves which domain sent the email, not that the domain is honest (a look-alike such as `paypa1.com` passes for itself), while big companies often send through a mailing service with its own **mailed-by** domain: if DKIM and DMARC pass for the From domain, that domain's owner authorised the email.
+
+If Gmail recorded no checks, the model is told they are not available. The [Phishing signals](#steps/filter_phishing) filter uses the same Gmail record.
 
 ## Attachments {#attachments}
 
@@ -61,6 +76,10 @@ Each answer can be at most 16,000 tokens (less if the model's limit is lower). I
 ## Structured answers {#structured}
 
 Classify and Extract ask the model for a fixed JSON shape. Most models guarantee that shape; for models that don't, xMender still checks and converts the answer itself. In that case Extract's log notes *model without structured outputs; validated here*.
+
+## Asking a step why {#follow-ups}
+
+Press **Ask** on an AI step's line in the Inbox run log to ask the model about its decision. It sees exactly what the step saw and its own reply. See [Follow-up sessions](#sessions).
 
 ## Costs in the run log {#costs}
 

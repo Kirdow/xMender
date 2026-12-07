@@ -58,6 +58,28 @@ The model refused. Try another model, or reword the instructions. See [Refusals]
 **Extract gives `1250` instead of `12.50`.**
 The email uses a decimal comma. See the warning in [Extract (Agent)](#steps/extract_agent).
 
+## Follow-up sessions {#sessions}
+
+**There is no Ask button on a step.**
+Only AI steps that ran have one. Filters without AI, actions and steps skipped by a condition have nothing to explain.
+
+**Follow-up questions work only on AI steps that ran.**
+The step was skipped or is not an AI step. Pick another step.
+
+**Set up the Anthropic integration first.**
+Follow-ups use your Anthropic key; connect it under [Integrations](#integrations/anthropic).
+
+**Pick a model: this step has none recorded and Settings has no default model.**
+Choose a model in the **Model** list, or set a [default model](#account/default-model).
+
+**The model only knows the subject and a snippet.**
+The run is from before xMender kept full prompts. See [Older runs](#sessions/older-runs).
+
+**Note: the attachments the step read are no longer available.**
+The email was deleted with its inbox. The model answers without the attachments.
+
+Other model errors (rate limits, rejected key, retired model) are the same as for [AI steps](#troubleshooting/ai).
+
 ## Discord {#discord}
 
 **Discord rejected the webhook (deleted or wrong token).**

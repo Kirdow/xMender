@@ -92,6 +92,40 @@ def auth_results(mail: ParsedEmail) -> dict[str, str] | None:
     return None
 
 
+_COMMENT_RE = re.compile(r"\([^()]*\)")
+_PROP_RE = re.compile(r'\b(header\.[a-z]+|smtp\.[a-z]+)=("[^"]*"|[^\s;]+)', re.IGNORECASE)
+
+
+def _trusted_auth_header(mail: ParsedEmail) -> str | None:
+    for value in mail.headers.get("authentication-results", []):
+        if value.split(";", 1)[0].strip().lower() == TRUSTED_AUTHSERV:
+            return value
+    return None
+
+
+def auth_details(mail: ParsedEmail) -> list[dict[str, str]] | None:
+    """Gmail's own checks with the domain each one vouches for, in header
+    order: [{method, result, domain}]. `domain` is the DKIM signing domain
+    (header.d / header.i), the SPF envelope sender domain (smtp.mailfrom) or
+    the DMARC From domain (header.from). None when Gmail added no header."""
+    value = _trusted_auth_header(mail)
+    if value is None:
+        return None
+    out: list[dict[str, str]] = []
+    for clause in _COMMENT_RE.sub(" ", value).split(";")[1:]:
+        m = re.match(r"\s*(spf|dkim|dmarc|arc)=(\w+)", clause, re.IGNORECASE)
+        if not m:
+            continue
+        method = m.group(1).lower()
+        props = {k.lower(): v.strip('"') for k, v in _PROP_RE.findall(clause)}
+        want = {"dkim": ("header.d", "header.i"), "spf": ("smtp.mailfrom", "smtp.helo"),
+                "dmarc": ("header.from",)}.get(method, ())
+        raw = next((props[k] for k in want if props.get(k)), "")
+        domain = (raw.rpartition("@")[2] if "@" in raw else raw).lower().rstrip(".")
+        out.append({"method": method, "result": m.group(2).lower(), "domain": domain})
+    return out
+
+
 def parse_brands(text: str) -> list[dict[str, Any]]:
     """Lines of `Name = domain, domain`. Raises ValueError with a readable message."""
     out: list[dict[str, Any]] = []

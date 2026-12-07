@@ -17,7 +17,7 @@ regressions this file does not warn about.
 | Area | Skill (`.claude/skills/<name>/SKILL.md`) |
 |---|---|
 | Step types, `pipeline.py`, step options/conditions, templates, task chains, run status, `TaskRun.log` | `task-engine` |
-| `llm.py`, `prompts.py`, agent steps, `call_llm`, pricing, API usage/cost | `llm-calls` (+ global `claude-api` skill) |
+| `llm.py`, `prompts.py`, `followup.py`, agent steps, `call_llm`, pricing, API usage/cost | `llm-calls` (+ global `claude-api` skill) |
 | Integrations (Gmail, Discord, HTTP, Anthropic key), `poller.py`, `gmail.py`, `discord.py`, `http_hook.py`, masking | `integrations` |
 | `xmender/api/*`, `deps.py`, CSRF/auth/sessions, users, admins, permissions, user settings | `api-auth` |
 | Anything in `xmender/web/static/` (UI, CSS, PWA, screenshots) | `frontend` |
@@ -67,9 +67,10 @@ xmender/
   masking.py      mask_email() and key masking for the UI
   bootstrap.py    built-in `admin` account + temp password on stdout
   version.py      git commit of the running instance (build footer)
-  api/            one router per area: auth, users (admin), integrations, tasks, dashboard
+  api/            one router per area: auth, users (admin), integrations, tasks, dashboard, sessions
   services/       blocking domain logic: gmail, discord, http_hook, llm, pricing, usage, prompts,
-                  filters, signals, timewindow, template, pipeline, chains, accounts, poller
+                  filters, signals, timewindow, template, pipeline, chains, accounts, poller,
+                  followup (follow-up questions about a run's agent step)
   services/steps/ one module per step type, REGISTRY in __init__.py
   web/static/     index.html, app.js, style.css, build.js, fonts, icons (no build step)
                   docs.js + docs.html + docs/*.md: user docs (modal and /docs)
@@ -79,8 +80,10 @@ deploy/           systemd unit template; scripts/install-service.sh fills @USER@
 ```
 
 Flow: the poller fetches new Gmail mail -> stores `Email` -> runs each enabled
-task's steps -> writes `TaskRun` (+ `ApiUsage`) -> actions post to Discord or
-HTTP. The browser UI configures integrations and tasks and shows runs.
+task's steps -> writes `TaskRun` (+ `StepPrompt`, `ApiUsage`) -> actions post to
+Discord or HTTP. Follow-up sessions (`api/sessions.py`) replay a stored
+`StepPrompt` to the model with the user's questions. The browser UI configures
+integrations and tasks and shows runs.
 
 ## Rules that apply everywhere
 

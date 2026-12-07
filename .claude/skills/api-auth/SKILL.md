@@ -34,6 +34,9 @@ description: xMender HTTP API, auth and users - FastAPI routers in xmender/api/ 
   shown to end users as-is.
 - Never return secrets: hints only (see `integrations` skill), and
   `mask_email()` for Gmail addresses outside `GET /api/integrations`.
+- `api/sessions.py` (follow-up sessions, `current_user` only, owner checked
+  per row) runs the whole flow in a thread with its own `session_scope()`s:
+  read, then the LLM call, then write. Nothing is saved when the call fails.
 - Timestamps go out with a UTC offset: `as_utc(x).isoformat()`, never a
   naive datetime (the UI would read it as local time).
 

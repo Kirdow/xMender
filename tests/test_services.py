@@ -944,3 +944,75 @@ def test_dashboard_notable_runs():
     assert _notable([{"step": 1, "type": "filter_agent", "outcome": "stop"}])
     assert _notable([{"step": 1, "type": "extract_agent", "outcome": "error"}])
     assert _notable([{"step": 1, "type": "template_post", "outcome": "sent"}])
+
+
+def test_delivery_checks_in_prompt():
+    from xmender.services import prompts, signals
+
+    raw = (
+        b"Authentication-Results: mx.google.com;\r\n"
+        b"       dkim=pass header.i=@paypal.com header.s=pp header.b=Ab;\r\n"
+        b"       spf=pass (google.com: domain of b@bounce.paypal.mkt2944.com; ok) "
+        b"smtp.mailfrom=\"b@bounce.paypal.mkt2944.com\";\r\n"
+        b"       dmarc=pass (p=REJECT) header.from=paypal.com\r\n"
+        b"Authentication-Results: mx.google.com; spf=fail\r\n"
+        b"From: PayPal <service@paypal.com>\r\nTo: me@gmail.com\r\nSubject: s\r\n\r\nbody\r\n"
+    )
+    mail = gmail.parse_email(raw)
+    assert signals.auth_details(mail) == [
+        {"method": "dkim", "result": "pass", "domain": "paypal.com"},
+        {"method": "spf", "result": "pass", "domain": "bounce.paypal.mkt2944.com"},
+        {"method": "dmarc", "result": "pass", "domain": "paypal.com"},
+    ]
+    system = prompts.filter_agent_prompt("x", mail).system
+    assert '("mailed-by"): bounce.paypal.mkt2944.com' in system
+    assert '("signed-by"): paypal.com' in system
+    # the checks sit outside the untrusted email block
+    assert system.index("DELIVERY CHECKS") > system.index("</email_")
+    no_auth = gmail.parse_email(b"From: a@b.com\r\nSubject: s\r\n\r\nbody\r\n")
+    assert "Not available" in prompts.filter_agent_prompt("x", no_auth).system
+
+
+def test_agent_step_keeps_full_prompt(monkeypatch):
+    monkeypatch.setattr(llm, "complete", lambda key, model, s, u, **kw: llm.LLMResult(
+        "looks fine\nFILTER MATCH", "end_turn", "m2"))
+    mail = gmail.parse_email(b"From: a@b.com\r\nSubject: Hello\r\n\r\nbody\r\n")
+    ctx = pipeline.RunContext(api_key="k", default_model="m")
+    res = pipeline.run_task([{"type": "filter_agent", "config": {"instructions": "any"}}], mail, ctx)
+    p = res.prompts[1]
+    assert p["model"] == "m2" and p["response"] == "looks fine\nFILTER MATCH"
+    assert "Subject: Hello" in p["system"] and p["attachments"] == []
+
+
+def test_followup_build():
+    from xmender.services import followup
+
+    full = {"full": True, "system": "SYS", "user": "USER", "response": "", "model": "a",
+            "outcome": "error", "detail": "boom", "attachments": []}
+    system, turns, user, notes = followup.build(full, [("q1", "a1")], "q2", "b", "n0nce", None)
+    assert system.startswith("SYS") and "FOLLOW-UP MODE" in system
+    assert "You are `b`" in system and "<operator_followup_n0nce>" in system
+    assert turns[0] == {"role": "user", "content": "USER"}
+    assert "error: boom" in turns[1]["content"]
+    assert turns[2]["content"] == "<operator_followup_n0nce>\nq1\n</operator_followup_n0nce>"
+    assert turns[3] == {"role": "assistant", "content": "a1"} and "q2" in user and not notes
+    # the nonce cannot be smuggled in by the question
+    assert followup.wrap_question("x n0nce y", "n0nce").count("n0nce") == 2
+
+    # attachments come back from the stored message, else a note says they are gone
+    import zlib
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg["From"] = "a@b.com"
+    msg.set_content("hi")
+    msg.add_attachment(b"%PDF-1.4 x", maintype="application", subtype="pdf", filename="bill.pdf")
+    att = {**full, "attachments": ["bill.pdf"]}
+    _, turns, _, notes = followup.build(att, [], "q", "a", "n", zlib.compress(msg.as_bytes()))
+    assert turns[0]["content"][0]["type"] == "document" and not notes
+    _, turns, _, notes = followup.build(att, [], "q", "a", "n", None)
+    assert isinstance(turns[0]["content"], str) and notes
+
+    legacy = {"full": False, "response": "old", "outcome": "pass", "step_label": "Filter (Agent)",
+              "task_name": "T", "email_sender": "s", "email_subject": "subj", "snippet": "snip"}
+    system, turns, user, notes = followup.build(legacy, [], "why", "a", "n", None)
+    assert "before xMender kept full prompts" in system and "old" in system and turns == [] and notes

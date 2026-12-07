@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import zlib
 from typing import Any
 
 from sqlalchemy import select
@@ -11,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..db import session_scope
-from ..models import Email, Integration, Task, TaskRun, User, as_utc, utcnow
+from ..models import Email, Integration, StepPrompt, Task, TaskRun, User, as_utc, utcnow
 from . import chains, gmail, pipeline, usage
 from .accounts import gmail_account, run_context
 
@@ -98,6 +99,7 @@ def _process_message(
             snippet=mail.snippet(),
             category=mail.category,
             sent_at=mail.date,
+            raw=zlib.compress(raw, 6),
         )
         db.add(row)
         try:
@@ -129,15 +131,17 @@ def _process_message(
         result = _run_job(job, nodes, done, mail, ctx)
         done[job.id] = result
         with session_scope() as db:
-            db.add(
-                TaskRun(
-                    task_id=job.id,
-                    email_id=email_id,
-                    task_name=job.name,
-                    status=result.status,
-                    log=result.log,
-                )
+            run = TaskRun(
+                task_id=job.id,
+                email_id=email_id,
+                task_name=job.name,
+                status=result.status,
+                log=result.log,
             )
+            db.add(run)
+            db.flush()
+            for step, p in result.prompts.items():
+                db.add(StepPrompt(task_run_id=run.id, step=step, **p))
             usage.record(
                 db, user_id, result.usage, task_id=job.id, task_name=job.name, email_id=email_id
             )

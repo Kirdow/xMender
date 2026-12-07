@@ -68,6 +68,14 @@ Each step appends a log entry to `TaskRun.log` with these fields: `step`,
 (clipped), `warning`, `attachments` and `usage` (`input_tokens`,
 `output_tokens`, `cost_nanousd`). The dashboard renders these entries as-is.
 
+`call_llm` also stores the step's full prompt and reply in
+`RunState.prompts[step]` (`{model, system, user, response, attachments}`;
+`user` is the text part, attachments are names). `RunResult.prompts` is
+written by the poller as `StepPrompt` rows next to the `TaskRun`; follow-up
+sessions (`llm-calls` skill) replay them. `GET /api/emails` adds per run
+`ask_steps` (`followup.can_follow_up`: uses_llm and not skipped) and
+`sessions` ([{id, step}]).
+
 ## Task chains (`services/chains.py`)
 
 - `Task.depends_on_id` + `depends_on_status` (list of `chains.STATUSES`):

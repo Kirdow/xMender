@@ -14,6 +14,7 @@ Nothing is sent from your mailbox and nothing in it is changed. xMender only rea
 | Placeholder | A `{{name.field}}` marker inside a template that is replaced with a value from the email or an earlier step. |
 | Run | One task applied to one email. Every run is listed on the **Inbox** page with what each step did. |
 | Chain | A task set to run only after another task, depending on how that one ended. |
+| Session | A conversation with the model about one AI step of a run, to learn why it decided what it did. Started with **Ask** in the run log; listed under **Sessions**. |
 
 ## Quick start {#quick-start}
 
