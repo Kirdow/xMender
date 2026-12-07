@@ -1016,3 +1016,22 @@ def test_followup_build():
               "task_name": "T", "email_sender": "s", "email_subject": "subj", "snippet": "snip"}
     system, turns, user, notes = followup.build(legacy, [], "why", "a", "n", None)
     assert "before xMender kept full prompts" in system and "old" in system and turns == [] and notes
+
+
+def test_prompt_helper_build_and_propose(monkeypatch):
+    from xmender.services import prompt_help
+
+    assert prompt_help.supported("filter_agent") and not prompt_help.supported("template_post")
+    cfg = {"labels": [{"name": "invoice", "description": "Bills"}], "attachments": "pdf"}
+    system, user = prompt_help.build("classify_agent", cfg, "Mail", [{"type": "classify_agent"}], 0,
+                                     "", None, [], "Write guidance.")
+    assert "category `invoice`: Bills" in system and "PDF attachments" in system
+    assert "under 4000 characters" in system and "(empty)" in user
+
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: llm.LLMResult("not json", "end_turn", "m"))
+    with pytest.raises(prompt_help.PromptHelpError):
+        prompt_help.propose("k", "m", "filter_agent", {}, "T", [], 0, "x", None, [], "y")
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: llm.LLMResult(
+        '{"instructions": "' + "a" * 8001 + '", "notes": ""}', "end_turn", "m"))
+    p = prompt_help.propose("k", "m", "filter_agent", {}, "T", [], 0, "x", None, [], "y")
+    assert p.too_long

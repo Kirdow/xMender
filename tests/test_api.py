@@ -236,6 +236,39 @@ def test_followup_sessions(admin, monkeypatch):
     assert admin.get(f"/api/sessions/{s['id']}").status_code == 404
 
 
+def test_prompt_helper(admin, monkeypatch):
+    monkeypatch.setattr(llm, "list_models", lambda key, refresh=False: [llm.ModelInfo("claude-opus-5-5", "Claude Opus 5.5", 128000)])
+    attempt = llm.UsageAttempt("claude-opus-5-5", pricing.Tokens(input=50, output=20))
+    calls = []
+
+    def fake(key, model, system, user, output_schema=None, **kw):
+        calls.append((model, system, user, output_schema))
+        return llm.LLMResult('{"instructions": "- Summary\\n- Links", "notes": "Added structure."}',
+                             "end_turn", model, usage=(attempt,), structured=True)
+
+    monkeypatch.setattr(llm, "complete", fake)
+    body = {"step_type": "webhook_agent", "config": {"instructions": "Summarise.", "title_mode": "generate"},
+            "task_name": "Urgency", "steps": [{"type": "filter_bulk"}, {"type": "webhook_agent", "name": "note"}],
+            "index": 1, "original": "Summarise.", "request": "More structured.", "model": "claude-opus-5-5"}
+    assert admin.post("/api/tasks/prompt-help", json={**body, "step_type": "template_post"}).status_code == 400
+    r = admin.post("/api/tasks/prompt-help", json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["instructions"] == "- Summary\n- Links" and out["notes"] == "Added structure."
+    assert out["too_long"] is False and out["limit"] == 8000 and out["usage"]["output_tokens"] == 20
+    model, system, user, schema = calls[0]
+    assert "Webhook (Agent)" in system and "Urgency" in system and "<- THIS STEP" in system
+    assert "Summarise." in user and "More structured." in user and "LATEST PROPOSAL" not in user
+    assert schema and schema["required"] == ["instructions", "notes"]
+
+    r = admin.post("/api/tasks/prompt-help", json={**body, "draft": out["instructions"],
+                                                   "earlier": ["More structured."], "request": "Shorter."})
+    assert r.status_code == 200
+    assert "LATEST PROPOSAL" in calls[1][2] and "EARLIER REQUESTS" in calls[1][2]
+    rows = admin.get("/api/usage?period=all").json()["tasks"]
+    assert any(t["task"] == "Prompt helper · Urgency" and t["requests"] == 2 for t in rows)
+
+
 def test_my_settings_partial_update(admin):
     me = admin.put("/api/me/settings", json={"timezone": "Europe/Stockholm"}).json()["user"]
     # sending only the time zone keeps the default model

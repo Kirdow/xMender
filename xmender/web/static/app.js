@@ -56,6 +56,7 @@ const ICONS = {
   chevron: ['M6 9l6 6 6-6'],
   eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
   docs: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20', 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z', 'M9 7h7', 'M9 11h5'],
+  wand: ['M15 4V2', 'M15 16v-2', 'M8 9h2', 'M20 9h2', 'M17.8 11.8L19 13', 'M15 9h.01', 'M17.8 6.2L19 5', 'M3 21l9-9', 'M12.2 6.2L11 5'],
   external: ['M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', 'M15 3h6v6', 'M10 14L21 3'],
 };
 
@@ -1333,10 +1334,107 @@ function modelField(c, env) {
   return field('Model', mdl, env.models.error ? env.models.error : 'Models are listed live from the provider.');
 }
 
-function instructionsField(c, placeholder, hint) {
+function instructionsField(c, placeholder, hint, env) {
   const ins = bindIn(c, 'instructions', h('textarea', { placeholder }));
   ins.value = c.instructions || '';
-  return field('Instructions', ins, hint);
+  const help = h('button', { type: 'button', class: 'ghost small', disabled: !env.meta.has_anthropic,
+    title: env.meta.has_anthropic ? 'Ask a model to write or rewrite these instructions' : 'Set up the Anthropic integration first',
+    onclick: () => promptHelper(c, env, ins) }, icon(ICONS.wand), 'Prompt helper');
+  return h('div', { class: 'field' }, h('div', { class: 'field-head' }, h('label', {}, 'Instructions'), help),
+    ins, hint ? h('div', { class: 'hint' }, hint) : null);
+}
+
+const HELPER_SUGGESTIONS = {
+  rewrite: ['Make it more structured while keeping every current requirement.', 'Make it shorter and clearer.', 'Fix anything unclear or contradictory.'],
+  create: ['Write instructions for short, structured messages that get the point across.'],
+  refine: ['Shorter.', 'Keep the structure but use fewer sections.'],
+};
+
+// Prompt helper: a model proposes new instructions for this step; the user
+// compares current and new side by side, refines, and picks one.
+function promptHelper(c, env, textarea) {
+  const original = textarea.value;
+  const st = { draft: null, requests: [], last: null };
+  const stepLabel = (env.meta.step_types.find((t) => t.type === env.step.type) || {}).label || env.step.type;
+  const req = h('textarea', { class: 'short', maxlength: 4000 });
+  const reqLabel = h('label', {});
+  const chips = h('div', { class: 'chips ask-suggest' });
+  const sel = modelSelect(env.models.models, '', env.defaultLabel);
+  const send = h('button', { class: 'primary', onclick: () => withBusy(send, ask) }, 'Send');
+  req.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !send.disabled) { e.preventDefault(); send.click(); } });
+  const compare = h('div', { class: 'ph-compare' });
+  const asked = h('div', {});
+  const foot = h('div', { class: 'btn-row end foot' });
+
+  const count = (t, limit) => h('span', { class: `muted${limit && t.length > limit ? ' over' : ''}` }, `${fmtNum(t.length)} characters`);
+  function column(kind, title, sub, text, extra) {
+    return h('div', { class: `ph-col ph-${kind}` },
+      h('div', { class: 'ph-col-head' }, h('span', { class: `chip ${kind === 'old' ? 'aqua' : 'lime'}` }, title), h('span', { class: 'small muted' }, sub)),
+      h('pre', { class: 'response flush' }, text || '(empty)'), extra);
+  }
+  function draw(pending) {
+    const empty = !original.trim();
+    reqLabel.textContent = st.draft !== null ? 'Ask for changes to the NEW version' : empty ? 'Describe the instructions you want' : 'What should change?';
+    req.placeholder = st.draft !== null ? 'e.g. Use bullet points for the action items.' : empty
+      ? 'e.g. Create instructions for structured, concise messages that get the point across.'
+      : 'e.g. Rewrite this so the result is more structured.';
+    const sugg = HELPER_SUGGESTIONS[st.draft !== null ? 'refine' : empty ? 'create' : 'rewrite'];
+    chips.replaceChildren(...sugg.map((t) => h('button', { type: 'button', class: 'chip', onclick: () => { req.value = t; req.focus(); } }, t)));
+    asked.replaceChildren(...(st.requests.length ? [h('div', { class: 'small muted mt' }, 'Your requests so far'),
+      h('ol', { class: 'ph-asked small' }, st.requests.map((r) => h('li', {}, r)))] : []));
+    const newCol = pending
+      ? h('div', { class: 'ph-col ph-new' }, h('div', { class: 'ph-col-head' }, h('span', { class: 'chip lime' }, 'NEW'), h('span', { class: 'small muted' }, 'proposed')),
+        h('div', { class: 'ph-pending' }, h('span', { class: 'spin' }), ' Writing…'))
+      : st.draft !== null ? column('new', 'NEW', 'proposed by ' + st.last.model, st.draft, h('div', {},
+        h('div', { class: 'small' }, count(st.draft, st.last.limit)),
+        st.last.too_long ? h('div', { class: 'error-box' }, `Longer than the step allows (${fmtNum(st.last.limit)} characters). Ask for a shorter version.`) : null,
+        st.last.notes ? h('div', { class: 'small ph-notes' }, st.last.notes) : null,
+        st.last.usage ? h('div', { class: 'small muted', title: exactUsd(st.last.usage.cost_nanousd) },
+          `${fmtNum(st.last.usage.input_tokens)} in / ${fmtNum(st.last.usage.output_tokens)} out · ${fmtUsd(st.last.usage.cost_nanousd)}`) : null))
+        : null;
+    compare.classList.toggle('single', !newCol);
+    compare.replaceChildren(column('old', 'CURRENT', 'in the step now', original, h('div', { class: 'small' }, count(original))), newCol);
+    foot.replaceChildren(...(st.draft === null
+      ? [h('button', { onclick: close }, 'Cancel')]
+      : [h('button', { onclick: close }, 'Keep CURRENT'),
+        h('button', { class: 'primary', disabled: st.last.too_long, onclick: () => {
+          c.instructions = st.draft; textarea.value = st.draft; close();
+          toast('NEW instructions put in the step. Save the task to keep them.', 'ok');
+        } }, 'Use NEW')]));
+  }
+  async function ask() {
+    const text = req.value.trim();
+    if (!text) { toast('Write a request first.', 'err'); return; }
+    draw(true);
+    try {
+      const res = await api('POST', '/api/tasks/prompt-help', {
+        step_type: env.step.type, config: c, task_id: env.task.id || null, task_name: env.taskName(),
+        steps: env.task.steps.map((s) => ({ type: s.type, name: s.name || null })), index: env.idx,
+        original, draft: st.draft, earlier: st.requests, request: text, model: sel.value || null,
+      });
+      st.requests.push(text);
+      st.draft = res.instructions;
+      st.last = res;
+      req.value = '';
+    } catch (e) { toast(e.message, 'err'); }
+    draw();
+  }
+
+  const box = h('div', { class: 'modal ph-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Prompt helper' },
+    h('h3', {}, 'Prompt helper'),
+    h('p', { class: 'lead' }, `${stepLabel} · step ${env.idx + 1}. Ask a model to write or rewrite this step's instructions. It knows what the step does and what xMender already handles, and is told to change only what you ask for. `,
+      docsLink('ai/prompt-helper', 'How it works')),
+    compare, asked,
+    h('div', { class: 'field mt' }, reqLabel, req, chips),
+    h('div', { class: 'btn-row mt' }, h('div', { class: 'grow' }, field('Model', sel, 'Billed like any other call; shows on the Usage page.')), send),
+    foot);
+  const back = h('div', { class: 'modal-backdrop' }, box);
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  function close() { back.remove(); document.removeEventListener('keydown', esc); }
+  document.addEventListener('keydown', esc);
+  document.body.append(back);
+  draw();
+  req.focus();
 }
 
 const STEP_FORMS = {
@@ -1445,7 +1543,7 @@ const STEP_FORMS = {
   filter_agent(c, env) {
     return [
       instructionsField(c, 'Describe which emails should pass. e.g. "Emails from a real person asking me something that needs a reply."',
-        'The model sees the email and these instructions; the email passes only if its reply ends with FILTER MATCH.'),
+        'The model sees the email and these instructions; the email passes only if its reply ends with FILTER MATCH.', env),
       attachmentsField(c),
       modelField(c, env),
     ];
@@ -1469,7 +1567,7 @@ const STEP_FORMS = {
       field('Categories', h('div', {}, list,
         h('button', { type: 'button', class: 'small', onclick: () => { c.labels.push({ name: '', description: '' }); draw(); } }, '+ Add category')),
         'The result is {{name.label}} and {{name.reason}}. Route mail with "Run this step: only if <name> label equals …" on later steps.'),
-      instructionsField(c, 'Optional. e.g. "Receipts for things I already paid are not invoices."', 'Optional extra guidance for the model.'),
+      instructionsField(c, 'Optional. e.g. "Receipts for things I already paid are not invoices."', 'Optional extra guidance for the model.', env),
       attachmentsField(c),
       modelField(c, env),
     ];
@@ -1495,7 +1593,7 @@ const STEP_FORMS = {
       field('Fields', h('div', {}, list,
         h('button', { type: 'button', class: 'small', onclick: () => { c.fields.push({ name: '', type: 'string', description: '', required: false }); draw(); } }, '+ Add field')),
         'Later steps use them as {{name.key}}. Missing values are empty; a missing required value fails the step.'),
-      instructionsField(c, 'Optional. e.g. "Amounts are in SEK. The due date may be written as a weekday."', 'Optional extra guidance for the model.'),
+      instructionsField(c, 'Optional. e.g. "Amounts are in SEK. The due date may be written as a weekday."', 'Optional extra guidance for the model.', env),
       attachmentsField(c),
       modelField(c, env),
     ];
@@ -1553,7 +1651,7 @@ const STEP_FORMS = {
     return [
       discordSelect(c, env),
       instructionsField(c, 'Describe the notification. e.g. "Summarise in 2 bullet points and list any due dates."',
-        'The model\'s reply is posted as an aqua embed.'),
+        'The model\'s reply is posted as an aqua embed.', env),
       titleField,
       titleBox,
       attachmentsField(c),
@@ -1694,6 +1792,7 @@ async function viewTaskEditor(main, id) {
   };
 
   const name = h('input', { type: 'text', value: task.name, maxlength: 128, placeholder: 'e.g. Invoices to Discord' });
+  env.taskName = () => name.value;
   const inbox = h('select', {}, meta.gmail.map((g) => h('option', { value: g.id }, `${g.name} · ${g.email}`)));
   inbox.value = task.gmail_integration_id || '';
   const enabled = h('input', { type: 'checkbox', checked: task.enabled });

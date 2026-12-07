@@ -76,6 +76,21 @@ signatures, model IDs and parameters drift; verify rather than recall.
 - Usage is recorded with `source="followup"`, `task_name="Follow-up · <task>"`.
 - Discord posts always send `allowed_mentions: {"parse": []}`.
 
+## Prompt helper (`services/prompt_help.py`, `POST /api/tasks/prompt-help`)
+
+- The task editor's **Prompt helper** asks a model to write/rewrite an agent
+  step's instructions. Stateless: each call sends original, latest proposal
+  (`draft`), earlier requests and the new request in one user turn; nothing
+  is stored. No email is ever sent.
+- `STEP_INFO` per agent step type: instruction limit (must match the step's
+  `validate_instructions` limit), role, and what xMender's own prompt already
+  enforces. Adding an agent step type with instructions: add it here too.
+- Context is kept small on purpose (step role, settings, task step list) and
+  the rules forbid adding requirements the operator did not ask for.
+- JSON answer `{instructions, notes}` via `output_schema`, parsed with
+  `extract_agent.parse_json`. Usage `source="prompt_help"`,
+  `task_name="Prompt helper · <task>"`.
+
 ## API usage and cost (`services/pricing.py`, `services/usage.py`)
 
 - The Models API has no prices, so `pricing._PRICES` holds the list prices

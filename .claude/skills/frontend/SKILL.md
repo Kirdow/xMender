@@ -39,6 +39,9 @@ description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanill
 - Follow-ups: `stepAsk()` (Ask button / session chip on run-log lines; the
   mail card ignores clicks inside `.step-ask`), `askModal()`, and the
   `#/sessions` / `#/sessions/ID` views (`viewSessions`, `viewSession`).
+- Prompt helper: `instructionsField(c, placeholder, hint, env)` adds the
+  **Prompt helper** button; `promptHelper()` is its modal (CURRENT aqua vs
+  NEW lime, `.ph-*` classes). `env.taskName()` reads the unsaved name.
 - Step editor: per step type `STEP_DEFAULTS`, `STEP_FORMS`, `STEP_NAME_BASE`,
   `STEP_OUTPUTS`; conditions `COND_OPS`; placeholders `EMAIL_FIELDS` (must
   equal the backend list; `test_docs.py` checks). Chain helpers

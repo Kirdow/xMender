@@ -18,7 +18,7 @@ Your inbox itself is opened read-only: xMender never marks, moves, labels or del
 
 | Where | What |
 |---|---|
-| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), Gmail's delivery checks, the body, and attachments if you allowed them). Steps without AI send nothing to Anthropic. For each **follow-up question**: the same again, plus the conversation so far. |
+| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), Gmail's delivery checks, the body, and attachments if you allowed them). Steps without AI send nothing to Anthropic. For each **follow-up question**: the same again, plus the conversation so far. For each **[Prompt helper](#ai/prompt-helper)** request: the step's instructions and settings, the task's name and step list, and your requests (no email). |
 | Discord | The message your step posts. |
 | HTTP webhooks | The body you wrote, with placeholders filled in. |
 | Google | Only the login and mail check for your inbox. |

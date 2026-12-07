@@ -71,6 +71,7 @@ xmender/
   services/       blocking domain logic: gmail, discord, http_hook, llm, pricing, usage, prompts,
                   filters, signals, timewindow, template, pipeline, chains, accounts, poller,
                   followup (follow-up questions about a run's agent step)
+                  prompt_help (prompt helper: model rewrites an agent step's instructions)
   services/steps/ one module per step type, REGISTRY in __init__.py
   web/static/     index.html, app.js, style.css, build.js, fonts, icons (no build step)
                   docs.js + docs.html + docs/*.md: user docs (modal and /docs)

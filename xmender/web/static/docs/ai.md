@@ -81,6 +81,24 @@ Classify and Extract ask the model for a fixed JSON shape. Most models guarantee
 
 Press **Ask** on an AI step's line in the Inbox run log to ask the model about its decision. It sees exactly what the step saw and its own reply. See [Follow-up sessions](#sessions).
 
+## Prompt helper {#prompt-helper}
+
+Not sure how to word an AI step's instructions? In the task editor, press **Prompt helper** next to the **Instructions** field of any AI step (Filter (Agent), Classify (Agent), Extract (Agent), Webhook (Agent)).
+
+1. Say what you want, for example *"Rewrite this so the result is more structured."* If the field is empty, describe the instructions you want, for example *"Create instructions for structured, concise messages that get the point across."*
+2. Pick a **Model**. **Default** is the default model from [Settings](#account/default-model).
+3. Press **Send** (or Ctrl+Enter). The current instructions (**CURRENT**, aqua) and the proposal (**NEW**, lime) appear side by side, with a short note on what changed.
+4. Not quite right? Type what to change in **Ask for changes to the NEW version** and send again. Each change applies to the latest NEW version and keeps what your earlier requests asked for. Your requests are listed under the comparison.
+5. Press **Use NEW** to put the proposal in the field, or **Keep CURRENT** to leave it as it was. Nothing is saved until you press **Save task**.
+
+What the helper is told:
+
+- What the step does, and what xMender already handles for it (for example the `FILTER MATCH` ending, the JSON shape, the Discord length limit), so your instructions need not repeat it.
+- The task's name, its steps in order, and this step's other settings (categories, fields, embed title, attachments). This is background only: it is told to change only what you ask for and to keep every requirement of the current text unless you ask otherwise.
+- Never an email. The helper works from your text alone.
+
+A NEW version longer than the step allows (8000 characters, or 4000 for Classify and Extract) cannot be used; ask for a shorter one. Each request is one AI call, billed like any other and listed on the [Usage](#usage) page as **Prompt helper · Task name**. The conversation is not saved: closing the helper ends it.
+
 ## Costs in the run log {#costs}
 
 Every AI step's log line shows its tokens and cost, like `1,240 in / 85 out · $0.004120`. Hover the cost for the exact amount. Costs are added up on the [Usage](#usage) page.

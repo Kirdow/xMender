@@ -163,7 +163,7 @@ The model explains its reasoning briefly and ends with `FILTER MATCH` or `NO MAT
 
 ## Agents {#agents}
 
-Agent steps use AI to understand the email and output values for later steps. They need the [Anthropic integration](#integrations/anthropic) and cost tokens; see [AI steps](#ai).
+Agent steps use AI to understand the email and output values for later steps. They need the [Anthropic integration](#integrations/anthropic) and cost tokens; see [AI steps](#ai). The **Prompt helper** button next to **Instructions** helps you write them; see [Prompt helper](#ai/prompt-helper).
 
 ### Classify (Agent) {#classify_agent}
 

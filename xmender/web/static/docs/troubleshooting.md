@@ -58,6 +58,17 @@ The model refused. Try another model, or reword the instructions. See [Refusals]
 **Extract gives `1250` instead of `12.50`.**
 The email uses a decimal comma. See the warning in [Extract (Agent)](#steps/extract_agent).
 
+## Prompt helper {#prompt-helper}
+
+**Pick a model: Settings has no default model.**
+Choose a model in the helper, or set a default model in [Settings](#account/default-model).
+
+**The model's answer could not be read. Try again.** / **The model returned no instructions. Try rephrasing the request.**
+The model answered in an unexpected shape. Send the request again, or try another model.
+
+**Longer than the step allows.**
+The NEW version is over the step's limit, so **Use NEW** is off. Ask for a shorter version.
+
 ## Follow-up sessions {#sessions}
 
 **There is no Ask button on a step.**

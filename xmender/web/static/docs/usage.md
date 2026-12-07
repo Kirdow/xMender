@@ -17,7 +17,7 @@ Admins also get an **All users** switch to see everyone's usage together.
 | Input tokens | Everything sent to the model, including the email, instructions and attachments. Cached tokens are listed separately below the number when there are any. |
 | Output tokens | What the model wrote. |
 
-Below are three tables: **By model** (with the price per million input and output tokens), **By task** and **By day**. [Follow-up questions](#sessions) are listed under **By task** as **Follow-up · Task name**.
+Below are three tables: **By model** (with the price per million input and output tokens), **By task** and **By day**. [Follow-up questions](#sessions) are listed under **By task** as **Follow-up · Task name**, and [Prompt helper](#ai/prompt-helper) requests as **Prompt helper · Task name** (**Prompt helper · new task** for a task not saved yet).
 
 ## How cost is calculated {#calculation}
 

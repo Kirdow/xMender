@@ -11,10 +11,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db import get_db
+from ..db import get_db, session_scope
 from ..masking import mask_email
 from ..models import Integration, Task, User, as_utc
-from ..services import chains, gmail, llm, pipeline, signals
+from ..services import chains, gmail, llm, pipeline, prompt_help, signals, usage
 from ..services.accounts import anthropic_key, discord_ids, http_ids
 from .deps import require
 
@@ -227,3 +227,64 @@ def delete_task(task_id: int, db: Session = Depends(get_db), user: User = Depend
         raise HTTPException(409, f"“{child.name}” runs after this task. Change or delete it first.")
     db.delete(task)
     return {"ok": True}
+
+
+class PromptHelpBody(BaseModel):
+    step_type: str = Field(max_length=32)
+    # The step's config as currently edited (the task may be unsaved).
+    config: dict[str, Any] = Field(default_factory=dict)
+    task_id: int | None = None
+    task_name: str = Field("", max_length=128)
+    # Step types and names of the whole task, for context; `index` is this step.
+    steps: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    index: int = Field(0, ge=0)
+    original: str = Field("", max_length=16000)
+    draft: str | None = Field(None, max_length=16000)
+    earlier: list[str] = Field(default_factory=list, max_length=50)
+    request: str = Field(min_length=1, max_length=prompt_help.REQUEST_CHAR_LIMIT)
+    model: str | None = Field(None, max_length=128)
+
+
+def _prompt_help(user_id: int, body: PromptHelpBody) -> dict[str, Any]:
+    if not prompt_help.supported(body.step_type):
+        raise HTTPException(400, "The prompt helper works only on AI steps with instructions.")
+    with session_scope() as db:
+        user = db.get(User, user_id)
+        key = anthropic_key(db, user_id)
+        default_model = user.default_model if user else None
+        task_id = None
+        if body.task_id is not None:
+            t = db.get(Task, body.task_id)
+            task_id = t.id if t is not None and t.user_id == user_id else None
+    if not key:
+        raise HTTPException(400, "Set up the Anthropic integration first.")
+    model = (body.model or "").strip() or default_model
+    if not model:
+        raise HTTPException(400, "Pick a model: Settings has no default model.")
+    steps = [{"type": s.get("type"), "name": s.get("name")} for s in body.steps if isinstance(s, dict)]
+    earlier = [str(r)[: prompt_help.REQUEST_CHAR_LIMIT] for r in body.earlier]
+    try:
+        p = prompt_help.propose(
+            key, model, body.step_type, body.config, body.task_name, steps, body.index,
+            body.original, body.draft, earlier, body.request,
+        )
+    except (llm.LLMError, prompt_help.PromptHelpError) as e:
+        raise HTTPException(400, str(e)) from e
+    with session_scope() as db:
+        usage.record(db, user_id, (("prompt_help", a) for a in p.usage), task_id=task_id,
+                     task_name=f"Prompt helper · {body.task_name.strip() or 'new task'}"[:128])
+    costs = [a.cost_nanos() for a in p.usage]
+    return {
+        "instructions": p.instructions, "notes": p.notes, "model": p.model,
+        "limit": prompt_help.STEP_INFO[body.step_type]["limit"], "too_long": p.too_long,
+        "usage": {
+            "input_tokens": sum(a.tokens.prompt for a in p.usage),
+            "output_tokens": sum(a.tokens.output for a in p.usage),
+            "cost_nanousd": None if None in costs else sum(costs),
+        } if p.usage else None,
+    }
+
+
+@router.post("/prompt-help")
+async def prompt_helper(body: PromptHelpBody, user: User = Depends(require("tasks"))):
+    return await asyncio.to_thread(_prompt_help, user.id, body)
