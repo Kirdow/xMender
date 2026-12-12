@@ -38,7 +38,10 @@ def _clean(text: str, nonce: str) -> str:
 
 
 def _email_block(mail: ParsedEmail, nonce: str) -> str:
-    body = mail.body
+    # HTML bodies are sent as the Markdown conversion (tables, bold, links),
+    # labelled so the model knows the layout is a reconstruction.
+    body = mail.markdown
+    label = "Body (converted from HTML to Markdown)" if mail.body_md else "Body"
     note = ""
     if len(body) > BODY_CHAR_LIMIT:
         body = body[:BODY_CHAR_LIMIT]
@@ -51,7 +54,7 @@ def _email_block(mail: ParsedEmail, nonce: str) -> str:
         + f"Date: {mail.date.isoformat() if mail.date else 'unknown'}\n"
         f"Subject: {mail.subject}\n"
         f"Attachments: {attachments}\n"
-        f"Body:\n{body}{note}"
+        f"{label}:\n{body}{note}"
     )
     return f"<email_{nonce}>\n{_clean(fields, nonce)}\n</email_{nonce}>\n\n{_delivery_block(mail, nonce)}"
 

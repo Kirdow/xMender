@@ -18,7 +18,8 @@ from datetime import datetime
 from email import policy
 from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
-from html.parser import HTMLParser
+
+from . import htmltext
 
 log = logging.getLogger(__name__)
 
@@ -281,42 +282,12 @@ def parse_labels(parts: list) -> list[str]:
 
 # --- Parsing -----------------------------------------------------------------
 
-
-class _HTMLText(HTMLParser):
-    _BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table", "hr"}
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self._skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style", "head"):
-            self._skip += 1
-        elif tag in self._BLOCK:
-            self.out.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style", "head") and self._skip:
-            self._skip -= 1
-        elif tag in self._BLOCK:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self._skip:
-            self.out.append(data)
-
-
-def html_to_text(html: str) -> str:
-    p = _HTMLText()
-    try:
-        p.feed(html)
-        p.close()
-    except Exception:
-        return re.sub(r"<[^>]+>", " ", html)
-    text = "".join(p.out)
-    text = re.sub(r"[ \t\r\f\v]+", " ", text)
-    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+# Link targets that the plain form of an HTML body carries as " (url)"; the
+# snippet leaves them out.
+_LINK_TARGET = re.compile(r" \((?:https?://|mailto:)[^\s)]*\)", re.I)
+# An HTML part with fewer words than this share of the plain part's words
+# loses to the plain part.
+_THIN_HTML_SHARE = 0.25
 
 
 @dataclass
@@ -351,6 +322,8 @@ class ParsedEmail:
     cc: str
     subject: str
     date: datetime | None
+    # Plain text: filters, snippet, plain placeholders. From the HTML part
+    # when the email has one (see _bodies), else the text/plain part.
     body: str
     attachments: list[Attachment]
     # Lowercased header name -> every value, in message order.
@@ -358,6 +331,13 @@ class ParsedEmail:
     # Gmail only, set by the poller from the IMAP fetch; None when unknown.
     labels: list[str] | None = None
     category: str | None = None
+    # Markdown form of the same body when it came from HTML; "" otherwise.
+    body_md: str = ""
+
+    @property
+    def markdown(self) -> str:
+        """The body as Markdown: the converted HTML, or the plain text."""
+        return self.body_md or self.body
 
     @property
     def has_attachment(self) -> bool:
@@ -377,7 +357,8 @@ class ParsedEmail:
         return vals[0] if vals else ""
 
     def snippet(self, n: int = 300) -> str:
-        s = re.sub(r"\s+", " ", self.body).strip()
+        s = _LINK_TARGET.sub("", self.body) if self.body_md else self.body
+        s = re.sub(r"\s+", " ", s).strip()
         return s if len(s) <= n else s[: n - 1] + "…"
 
 
@@ -390,19 +371,49 @@ def _header(msg: EmailMessage, name: str) -> str:
         return " ".join(str(x) for x in raw).strip()
 
 
+def _part_text(msg: EmailMessage, subtype: str) -> str | None:
+    """Text of the email's `text/<subtype>` body part, or None if it has none."""
+    try:
+        part = msg.get_body(preferencelist=(subtype,))
+    except Exception:
+        return None
+    if part is None:
+        return None
+    try:
+        content = part.get_content()
+    except Exception:  # unknown charset and the like
+        payload = part.get_payload(decode=True)
+        content = payload.decode(errors="replace") if isinstance(payload, bytes) else ""
+    return content if isinstance(content, str) else None
+
+
+def _bodies(msg: EmailMessage) -> tuple[str, str]:
+    """(plain, markdown) body. The HTML part wins when there is one: it is
+    what the reader sees, and many senders' text/plain parts are cut-down
+    templates that leave out names, amounts and tables. The plain part is used
+    when there is no HTML, or when the HTML has far less text (an email that
+    is mostly images). Markdown is "" when the body did not come from HTML."""
+    html = _part_text(msg, "html")
+    plain = _part_text(msg, "plain")
+    if html is not None:
+        conv = htmltext.convert(html)
+        thin = plain is not None and (
+            htmltext.word_count(conv.plain) < _THIN_HTML_SHARE * htmltext.word_count(plain))
+        if not thin:
+            return conv.plain, conv.markdown
+    if plain is not None:
+        return plain, ""
+    if msg.get_content_maintype() == "text":  # a text body get_body() could not handle
+        payload = msg.get_payload(decode=True)
+        if isinstance(payload, bytes):
+            return payload.decode(errors="replace"), ""
+    return "", ""
+
+
 def parse_email(raw: bytes) -> ParsedEmail:
     msg: EmailMessage = email.message_from_bytes(raw, policy=policy.default)  # type: ignore[assignment]
 
-    body = ""
-    try:
-        part = msg.get_body(preferencelist=("plain", "html"))
-        if part is not None:
-            content = part.get_content()
-            body = html_to_text(content) if part.get_content_type() == "text/html" else content
-    except Exception:
-        payload = msg.get_payload(decode=True)
-        if isinstance(payload, bytes):
-            body = payload.decode(errors="replace")
+    body, body_md = _bodies(msg)
 
     attachments: list[Attachment] = []
     try:
@@ -447,4 +458,5 @@ def parse_email(raw: bytes) -> ParsedEmail:
         body=(body or "").strip(),
         attachments=attachments,
         headers=headers,
+        body_md=body_md,
     )

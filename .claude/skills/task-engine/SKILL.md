@@ -58,8 +58,14 @@ only when not the default:
 ## Templates (`services/template.py`)
 
 `{{email.field}}` or `{{step.field}}` plus modifiers `clip:N`, `default:x`,
-`oneline`, `upper`, `lower`. Values are inserted as plain text and never
-re-parsed. Save-time `template.check()` rejects unknown paths; a path with no
+`oneline`, `upper`, `lower`, `plain`, `markdown`. Values are inserted as plain
+text and never re-parsed. `{{email.body}}` depends on where it renders:
+`scope_for(..., markdown=True)` (Markdown form) only for the **body** of
+`template_post` and `dashboard_post`; titles, footers, `http_post` and
+`webhook_agent`/`dashboard_agent` title templates get plain. `plain` /
+`markdown` override that (looked up as `email["body:plain"]` /
+`["body:markdown"]`, not valid paths), apply before other modifiers, only
+work on `email.body`, and not both at once (`check()`/`parse()` refuse). Save-time `template.check()` rejects unknown paths; a path with no
 value at run time renders empty and adds a `warning`. Renaming a step in the
 editor rewrites later conditions and `{{old.` placeholders.
 

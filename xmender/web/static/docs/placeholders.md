@@ -38,7 +38,7 @@ The **Placeholders** list under each template shows every placeholder you can us
 | `{{email.subject}}` | The subject. |
 | `{{email.date}}` | The Date header as `2026-11-26T14:05:00+01:00`. Empty if missing. |
 | `{{email.snippet}}` | The start of the body on one line, up to 300 characters. |
-| `{{email.body}}` | The whole text body (HTML mail converted to text). Can be long: use `clip`. |
+| `{{email.body}}` | The whole body. Markdown in the **Message** of a Template post (Discord or Dashboard), plain text everywhere else; see [The email body](#mail/body). Can be long: use `clip`. |
 | `{{email.attachments}}` | Attachment names, comma separated. |
 | `{{email.attachment_count}}` | The number of attachments. |
 | `{{email.category}}` | Gmail's category, like `primary` or `promotions`. |
@@ -71,8 +71,12 @@ Add modifiers after a `|` to change the value. Several can be chained; they appl
 | `oneline` | `{{email.body \| oneline}}` | Turns all line breaks and runs of spaces into single spaces. |
 | `upper` | `{{category.label \| upper}}` | UPPERCASE. |
 | `lower` | `{{email.subject \| lower}}` | lowercase. |
+| `plain` | `{{email.body \| plain}}` | The plain-text form of the body, even where Markdown is the default. Only for `{{email.body}}`. |
+| `markdown` | `{{email.body \| markdown}}` | The Markdown form of the body, even where plain text is the default, for example for an HTTP webhook that shows Markdown. Only for `{{email.body}}`. |
 
 Chained: `{{email.body | oneline | clip:200}}` first joins the lines, then cuts to 200 characters. `{{bill.due | default:none | upper}}` gives `NONE` when there is no due date.
+
+`plain` and `markdown` choose which body is used before any other modifier runs, wherever they are in the chain: `{{email.body | clip:200 | plain}}` cuts the plain-text body. `clip` counts Markdown characters too, so it can cut through a link or leave a `**` open.
 
 Modifier text is plain text: a placeholder inside a modifier, like `default:{{email.from_addr}}`, is not filled in.
 
@@ -104,6 +108,7 @@ On **Save task**, every template is checked. Saving is refused with a message wh
 - the source is not a named step **above** this one (or in a task this one runs after);
 - that step has no such output (common with Extract: the key must match a field exactly);
 - a modifier is unknown, or `clip` has no positive number;
+- `plain` or `markdown` is used on anything but `{{email.body}}`, or both are used together;
 - a template is longer than its limit.
 
 ## Examples {#examples}

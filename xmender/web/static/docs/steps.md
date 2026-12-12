@@ -38,7 +38,7 @@ Gmail-style criteria, no AI, free. Fill in only what you need; every filled fiel
 | Doesn't have | None of these words may appear in the subject or body. |
 | Attachment | **Either** (ignore), **Has attachment** or **No attachment**. |
 
-Matching is case-insensitive and finds text anywhere (`pay` also matches `payment`). In **From**, **To** and **Subject** you can list alternatives separated by `,` or ` OR ` (capital letters): `invoice OR receipt, bill`. Any one is enough.
+The body searched is its plain-text form; for HTML email that is the version you see in Gmail (see [The email body](#mail/body)). Matching is case-insensitive and finds text anywhere (`pay` also matches `payment`). In **From**, **To** and **Subject** you can list alternatives separated by `,` or ` OR ` (capital letters): `invoice OR receipt, bill`. Any one is enough.
 
 **Attachment details** (shown unless *No attachment* is chosen). At least one attachment must match every detail you fill in; filling any detail means an attachment is required. Separate several values with `,`.
 
@@ -241,7 +241,7 @@ Posts a Discord embed built from your own templates. No AI, free, predictable.
 |---|---|
 | Discord webhook | Where to post. |
 | Title | Template, up to 500 characters. Empty means `xMender Notification`. Discord cuts titles at 256 characters. |
-| Message | Required template, up to 4000 characters. Discord markdown works (`**bold**`, lists, links). |
+| Message | Required template, up to 4000 characters. Discord markdown works (`**bold**`, lists, links). Here `{{email.body}}` is the [Markdown form](#mail/body) of the body. |
 | Footer | Optional template, up to 500 characters. |
 
 All three fields accept [placeholders](#placeholders). The **Placeholders** list below the fields shows every value you can use; click one to insert it where the cursor was. Nobody is ever pinged. The log shows the message as it was sent.
@@ -267,7 +267,7 @@ Posts to your own Dashboard, built from your own templates. No AI, free, predict
 | Field | Meaning |
 |---|---|
 | Title | Optional template, up to 500 characters. Empty means no title; the email's subject is shown above every post anyway. Titles are cut at 256 characters. |
-| Message | Required template, up to 4000 characters. Discord markdown works (`**bold**`, lists, links). |
+| Message | Required template, up to 4000 characters. Discord markdown works (`**bold**`, lists, links). Here `{{email.body}}` is the [Markdown form](#mail/body) of the body. |
 
 Both fields accept [placeholders](#placeholders). The post appears under [Posts](#activity/posts) on the Dashboard. The log shows the message as it was posted.
 
@@ -295,5 +295,7 @@ Sends a request to one of your [HTTP webhooks](#integrations/http-webhooks) with
 With `amount` 49.9 and `urgent` true this sends `"amount": 49.9, "urgent": true`, not text. A missing value sends `null`. See [Placeholders → JSON bodies](#placeholders/json).
 
 **Plain text** bodies are the template with placeholders filled in, for example an ntfy message.
+
+In both formats `{{email.body}}` is the [plain-text form](#mail/body) of the body; write `{{email.body | markdown}}` if the receiving service shows Markdown.
 
 Output `status`: the HTTP status code the server answered, like `200`. Any answer outside 2xx is an error. The log shows the body that was sent.

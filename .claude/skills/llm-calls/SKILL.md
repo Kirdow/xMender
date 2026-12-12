@@ -53,8 +53,9 @@ signatures, model IDs and parameters drift; verify rather than recall.
   and that the model has no tools. Reuse it for any new agent step.
 - Attachment blocks are covered by rule 2 of `_security_rules()` and a note
   in the user text: they are untrusted email data.
-- The email body is capped at `BODY_CHAR_LIMIT`, with an explicit
-  truncation note.
+- The email body is `mail.markdown` (HTML converted to Markdown, else the
+  plain part), labelled `Body (converted from HTML to Markdown):` when it came
+  from HTML. Capped at `BODY_CHAR_LIMIT`, with an explicit truncation note.
 - `_email_block` is followed by `_delivery_block`: Gmail's SPF/DKIM/DMARC
   verdicts with their domains (`signals.auth_details`, topmost
   `mx.google.com` Authentication-Results only), outside the untrusted tags,

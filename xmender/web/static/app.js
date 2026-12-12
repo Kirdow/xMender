@@ -1366,7 +1366,7 @@ function templateHelp(env) {
   return h('details', { class: 'tpl-help' },
     h('summary', {}, 'Placeholders'),
     h('div', { class: 'chips' }, vars.map((v) => h('button', { type: 'button', class: 'chip', onclick: () => insert(v) }, v))),
-    h('div', { class: 'hint' }, 'Write {{step.field}} to insert a value. Modifiers: {{email.body | clip:500}}, {{x.y | default:none}}, | oneline, | upper, | lower. Name an earlier step to use its outputs; a chained task can also use the named steps of the tasks it runs after.'),
+    h('div', { class: 'hint' }, 'Write {{step.field}} to insert a value. Modifiers: {{email.body | clip:500}}, {{x.y | default:none}}, | oneline, | upper, | lower, and | plain or | markdown for {{email.body}}. Name an earlier step to use its outputs; a chained task can also use the named steps of the tasks it runs after.'),
     h('div', { class: 'tpl-docs' }, h('button', { type: 'button', class: 'small', onclick: () => openDocs('placeholders') }, icon(ICONS.docs), 'Open placeholder docs')));
 }
 

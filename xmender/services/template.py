@@ -6,7 +6,11 @@ modifiers:
 - `default:text` is used when the value is empty.
 - `oneline` collapses whitespace to single spaces.
 - `upper` / `lower`.
-Values are inserted as plain text. Unknown paths render empty and are
+- `plain` / `markdown` pick the form of `email.body` (see below).
+`{{email.body}}` is Markdown where the step's output renders it (Discord embed
+descriptions, Dashboard post bodies) and plain text everywhere else; the
+caller says which via `scope_for(..., markdown=)`. Values are inserted as
+plain text. Unknown paths render empty and are
 reported as warnings; validation at save time catches them early.
 """
 
@@ -21,7 +25,9 @@ from .gmail import ParsedEmail
 TEMPLATE_LIMIT = 4000
 _PLACEHOLDER = re.compile(r"\{\{\s*(.*?)\s*\}\}", re.DOTALL)
 _PATH = re.compile(r"^([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)$")
-MODIFIERS = {"clip", "default", "oneline", "upper", "lower"}
+MODIFIERS = {"clip", "default", "oneline", "upper", "lower", "plain", "markdown"}
+# Modifiers that choose a form of email.body instead of changing the value.
+FORM_MODIFIERS = ("plain", "markdown")
 
 EMAIL_FIELDS = (
     "from", "from_name", "from_addr", "to", "cc", "subject", "date", "snippet", "body",
@@ -60,6 +66,9 @@ def parse(template: str) -> list[Placeholder]:
                 if not arg.strip().isdigit() or int(arg) < 1:
                     raise TemplateError("`clip` needs a positive number, as in clip:200.")
             mods.append((name, arg if colon else None))
+        forms = {n for n, _ in mods if n in FORM_MODIFIERS}
+        if len(forms) > 1:
+            raise TemplateError(f"`{m.group(0)}`: use either `plain` or `markdown`, not both.")
         out.append(Placeholder(m.group(0), path.group(1), path.group(2), tuple(mods)))
     return out
 
@@ -75,9 +84,12 @@ def check(template: str, outputs: dict[str, set[str]]) -> None:
             raise TemplateError(f"`{p.raw}` refers to `{p.ns}`, which is not a named earlier step.")
         elif p.field not in outputs[p.ns]:
             raise TemplateError(f"`{p.raw}`: step `{p.ns}` has no output `{p.field}`.")
+        form = next((n for n, _ in p.mods if n in FORM_MODIFIERS), None)
+        if form and (p.ns, p.field) != ("email", "body"):
+            raise TemplateError(f"`{p.raw}`: `{form}` only works on {{{{email.body}}}}.")
 
 
-def email_vars(mail: ParsedEmail) -> dict[str, Any]:
+def email_vars(mail: ParsedEmail, markdown: bool = False) -> dict[str, Any]:
     return {
         "from": mail.sender,
         "from_name": mail.from_name,
@@ -87,7 +99,10 @@ def email_vars(mail: ParsedEmail) -> dict[str, Any]:
         "subject": mail.subject,
         "date": mail.date.isoformat() if mail.date else "",
         "snippet": mail.snippet(),
-        "body": mail.body,
+        "body": mail.markdown if markdown else mail.body,
+        # Both forms, for the `plain` / `markdown` modifiers. Not valid paths.
+        "body:plain": mail.body,
+        "body:markdown": mail.markdown,
         "attachments": ", ".join(a.name for a in mail.attachments),
         "attachment_count": len(mail.attachments),
         "category": mail.category or "",
@@ -107,6 +122,8 @@ def to_text(v: Any) -> str:
 
 def _apply(value: str, mods: tuple[tuple[str, str | None], ...]) -> str:
     for name, arg in mods:
+        if name in FORM_MODIFIERS:
+            continue  # applied when the value is looked up
         if name == "clip":
             n = int(arg or 0)
             value = value if len(value) <= n else value[: max(n - 1, 0)] + "…"
@@ -134,11 +151,16 @@ def render(template: str, scope: dict[str, dict[str, Any]]) -> tuple[str, list[s
             warnings.append(f"{p.ns}.{p.field} had no value")
             value = ""
         else:
-            value = to_text(ns[p.field])
+            form = next((n for n, _ in reversed(p.mods) if n in FORM_MODIFIERS), None)
+            key = f"{p.field}:{form}" if form and f"{p.field}:{form}" in ns else p.field
+            value = to_text(ns[key])
         return _apply(value, p.mods)
 
     return _PLACEHOLDER.sub(sub, template), warnings
 
 
-def scope_for(mail: ParsedEmail, step_vars: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    return {**step_vars, "email": email_vars(mail)}
+def scope_for(mail: ParsedEmail, step_vars: dict[str, dict[str, Any]], *,
+              markdown: bool = False) -> dict[str, dict[str, Any]]:
+    """Template scope. `markdown`: the output renders Markdown, so
+    {{email.body}} defaults to its Markdown form."""
+    return {**step_vars, "email": email_vars(mail, markdown)}

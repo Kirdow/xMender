@@ -27,7 +27,26 @@ Every email is processed once. Checking again, or a restart of the server, never
 3. Every **enabled** task of that inbox runs on it. Tasks that run after another task wait for that task first (see [Task chains](#chains)). Tasks marked **needs fixing** are skipped.
 4. Each task's result is saved as a **run** that you can open on the Inbox page.
 
-What xMender reads from each email: sender, recipients (To, Cc), subject, date, the text body (HTML mail is converted to text), attachments, all headers, and the Gmail category and labels.
+What xMender reads from each email: sender, recipients (To, Cc), subject, date, the body (see below), attachments, all headers, and the Gmail category and labels.
+
+## The email body {#body}
+
+Most emails come in two versions: an HTML version (what Gmail shows you) and a plain-text version. The plain-text version often leaves things out, such as a name, an amount or a whole table, so xMender uses the **HTML version** when there is one and converts it to text:
+
+- Headings, **bold**, lists, links and image descriptions are kept. Tables of data, like the lines of an invoice, stay tables; tables that only lay out the page become ordinary paragraphs.
+- What you would not see in Gmail is left out: styles, scripts, tracking images, and text the email hides with its own styling (for example `display:none`).
+- Links are kept in full, never shortened.
+
+The plain-text version is used instead when there is no HTML version, or when the HTML version has much less text (fewer than a quarter of the words), as in an email that is mostly images.
+
+The body comes in two forms:
+
+| Form | Looks like | Used by |
+|---|---|---|
+| **Markdown** | `**Tier 1**`, `[Subscriptions](https://…)`, tables with `\|` between cells | [AI steps](#ai/what-the-model-sees), and `{{email.body}}` in the **Message** of a Template post (Discord or Dashboard), where Markdown is shown formatted |
+| **Plain text** | `Tier 1`, `Subscriptions (https://…)`, table cells joined with ` \| ` | [Filter (Built-in)](#steps/filter_builtin), `{{email.snippet}}` (without the link addresses), and `{{email.body}}` everywhere else |
+
+For an email with only a plain-text version, both forms are that same text. In a template you can choose the form yourself with the `plain` and `markdown` [modifiers](#placeholders/modifiers).
 
 ## When a check fails {#errors}
 

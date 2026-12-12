@@ -42,11 +42,12 @@ def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunStat
     hook = ctx.discord.get(cfg.get("discord_integration_id"))
     if hook is None:
         raise discord.DiscordError("The Discord webhook for this step was removed.")
-    scope = template.scope_for(mail, state.vars)
+    # Only the body renders Markdown; {{email.body}} follows suit.
+    scopes = {md: template.scope_for(mail, state.vars, markdown=md) for md in (False, True)}
     warnings: list[str] = []
     parts = {}
     for key in ("title", "body", "footer"):
-        parts[key], w = template.render(cfg.get(key) or "", scope)
+        parts[key], w = template.render(cfg.get(key) or "", scopes[key == "body"])
         warnings += w
     if warnings:
         entry["warning"] = "; ".join(dict.fromkeys(warnings))

@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: xMender integrations and mail ingest - the Integration table (gmail, discord, http, anthropic), secrets/hints/masking, live save checks, api/integrations.py, services/gmail.py (IMAP/SMTP, X-GM-EXT-1 labels and categories), services/poller.py (polling loop, cursor, batch, task runs), services/discord.py (webhook URLs, embeds, 429/forum handling) and services/http_hook.py (outbound HTTP webhooks, SSRF guard), masking.py. Use before reading or changing any of those, adding an integration kind or field, or debugging Gmail polling, Discord posting or webhook delivery.
+description: xMender integrations and mail ingest - the Integration table (gmail, discord, http, anthropic), secrets/hints/masking, live save checks, api/integrations.py, services/gmail.py (IMAP/SMTP, X-GM-EXT-1 labels and categories, body parsing), services/htmltext.py (email HTML -> Markdown/plain), services/poller.py (polling loop, cursor, batch, task runs), services/discord.py (webhook URLs, embeds, 429/forum handling) and services/http_hook.py (outbound HTTP webhooks, SSRF guard), masking.py. Use before reading or changing any of those, adding an integration kind or field, or debugging Gmail polling, Discord posting or webhook delivery.
 ---
 
 # Integrations and mail processing
@@ -61,6 +61,26 @@ and logs name only the host, never the URL or header values.
   `?with_components=true`): those messages cannot contain embeds.
 - Never log webhook URLs (they contain the token); `httpx`/`httpx2` loggers
   stay at WARNING for that reason.
+
+## Email body (`gmail.parse_email`, `services/htmltext.py`)
+
+- The **HTML part wins** over text/plain (senders' plain parts are often
+  cut-down templates: no names, amounts or tables). `_bodies()` falls back to
+  the plain part when there is no HTML or the HTML has fewer than
+  `_THIN_HTML_SHARE` (25 %) of its words (image-only mail).
+- `htmltext.convert()` parses once and renders two forms:
+  `ParsedEmail.body` (plain: filters, snippet, plain placeholders) and
+  `ParsedEmail.body_md` (Markdown, `""` when the body is not from HTML).
+  `ParsedEmail.markdown` = `body_md or body`. Agent prompts use `markdown`.
+- Dropped: head/style/script, inline-style hidden elements (`display:none`,
+  `visibility:hidden`, `opacity:0`, `max-height:0`+`overflow:hidden`,
+  `hidden` attr) and alt-less/1px images. **Not** `font-size:0`: MJML layout
+  wrappers use it with visible children.
+- Only leaf tables that look like data (th cells, or >= 2 rows with >= 2
+  filled cells) become tables; nested layout tables flatten. URLs are never
+  shortened (the user decided this: no way to tell tracking from real links).
+- Nesting deeper than `_MAX_DEPTH` folds into its ancestor, so hostile HTML
+  cannot exhaust recursion.
 
 ## Mail processing (`services/poller.py`)
 

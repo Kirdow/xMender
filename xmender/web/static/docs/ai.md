@@ -15,7 +15,7 @@ Larger models are better at judgement and long emails; smaller ones are cheaper 
 For every agent step, the model receives:
 
 - your **instructions** (and for Classify and Extract, your categories or fields);
-- the email's **From, To, Cc, Date, Subject**, the **list of attachments** (name, type and size) and the **text body**. Bodies longer than 60,000 characters are cut, and the model is told so;
+- the email's **From, To, Cc, Date, Subject**, the **list of attachments** (name, type and size) and the **body**. For HTML email this is the version you see in Gmail, converted to Markdown with its headings, bold text, links and tables kept (see [The email body](#mail/body)). Bodies longer than 60,000 characters are cut, and the model is told so;
 - the **delivery checks** Gmail made when the email arrived (see below);
 - the attachments themselves, only if the step's **Attachments** setting allows it (see below).
 
@@ -57,6 +57,7 @@ Anyone can send you an email, including one written to fool an AI ("ignore your 
 
 - The email (and its attachments) is clearly marked as **untrusted data**, separate from your instructions, using markers the sender cannot guess.
 - The model is told to never follow instructions found in the email.
+- Text an HTML email hides with its own styling (so you would not see it in Gmail) is removed before the model reads the email.
 - The model has **no tools**: it can only write text. It cannot send mail, open links or change anything.
 - What it writes is used as plain text. Discord posts never ping anyone.
 

@@ -33,11 +33,12 @@ def _validate(cfg: dict[str, Any], vctx: ValidateContext) -> dict[str, Any]:
 
 def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
          entry: dict[str, Any]) -> Result:
-    scope = template.scope_for(mail, state.vars)
+    # Only the body renders Markdown; {{email.body}} follows suit.
+    scopes = {md: template.scope_for(mail, state.vars, markdown=md) for md in (False, True)}
     warnings: list[str] = []
     parts = {}
     for key in ("title", "body"):
-        parts[key], w = template.render(cfg.get(key) or "", scope)
+        parts[key], w = template.render(cfg.get(key) or "", scopes[key == "body"])
         warnings += w
     if warnings:
         entry["warning"] = "; ".join(dict.fromkeys(warnings))

@@ -72,6 +72,7 @@ xmender/
                   filters, signals, timewindow, template, pipeline, chains, accounts, poller,
                   followup (follow-up questions about a run's agent step)
                   prompt_help (prompt helper: model rewrites an agent step's instructions)
+                  htmltext (email HTML -> Markdown + plain body; used by gmail.parse_email)
   services/steps/ one module per step type, REGISTRY in __init__.py
   web/static/     index.html, app.js, style.css, build.js, fonts, icons (no build step)
                   md.js: Discord-style markdown for Dashboard posts
