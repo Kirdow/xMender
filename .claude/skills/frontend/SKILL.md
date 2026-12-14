@@ -49,6 +49,9 @@ description: xMender browser UI - xmender/web/static/ (app.js hash-routed vanill
 - Prompt helper: `instructionsField(c, placeholder, hint, env)` adds the
   **Prompt helper** button; `promptHelper()` is its modal (CURRENT aqua vs
   NEW lime, `.ph-*` classes). `env.taskName()` reads the unsaved name.
+- Settings → Profile: `profileCard()` / `drawProfile()` (first-name rows
+  `.name-row`: primary radio, hidden checkbox disabled on the primary, ↑ and
+  ✕), `countrySelect()` (countries come from `GET /api/me/profile`).
 - Step editor: per step type `STEP_DEFAULTS`, `STEP_FORMS`, `STEP_NAME_BASE`,
   `STEP_OUTPUTS`; conditions `COND_OPS`; placeholders `EMAIL_FIELDS` (must
   equal the backend list; `test_docs.py` checks). Chain helpers

@@ -15,7 +15,7 @@ from ..db import get_db, session_scope
 from ..models import (
     Email, FollowupMessage, FollowupSession, StepPrompt, TaskRun, User, as_utc, utcnow,
 )
-from ..services import followup, llm, usage
+from ..services import followup, llm, profile, usage
 from ..services.accounts import anthropic_key
 from .deps import current_user
 
@@ -137,6 +137,7 @@ def _start(user_id: int, body: StartBody) -> dict[str, Any]:
             ctx.update(email_sender=email.sender, email_subject=email.subject, snippet=email.snippet)
         raw = email.raw if trace and trace.attachments else None
         default_model = user.default_model if user else None
+        prof = profile.load(user.profile) if user else None
         meta = dict(task_run_id=run.id, email_id=email.id, task_id=run.task_id, step=body.step,
                     task_name=run.task_name[:128], step_type=str(entry.get("type"))[:32],
                     step_label=str(ctx["step_label"])[:128], email_subject=email.subject,
@@ -146,7 +147,7 @@ def _start(user_id: int, body: StartBody) -> dict[str, Any]:
     nonce = followup.new_nonce()
     try:
         model = _pick_model(body.model, ctx, default_model)
-        answer, notes = followup.ask(key, model, ctx, [], body.question, nonce, raw)
+        answer, notes = followup.ask(key, model, ctx, [], body.question, nonce, raw, prof)
     except llm.LLMError as e:
         raise HTTPException(400, str(e)) from e
     with session_scope() as db:
@@ -180,13 +181,14 @@ def _ask(user_id: int, session_id: int, body: AskBody) -> dict[str, Any]:
         key = anthropic_key(db, user_id)
         user = db.get(User, user_id)
         default_model = user.default_model if user else None
+        prof = profile.load(user.profile) if user else None
         last_model = next((m.model for m in reversed(msgs) if m.role == "assistant" and m.model), None)
         nonce = s.nonce
     if not key:
         raise HTTPException(400, "Set up the Anthropic integration first.")
     try:
         model = _pick_model(body.model or last_model, ctx, default_model)
-        answer, notes = followup.ask(key, model, ctx, history, body.question, nonce, raw)
+        answer, notes = followup.ask(key, model, ctx, history, body.question, nonce, raw, prof)
     except llm.LLMError as e:
         raise HTTPException(400, str(e)) from e
     with session_scope() as db:

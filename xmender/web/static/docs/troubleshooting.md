@@ -144,6 +144,32 @@ The step `x` did not run for this email (it was skipped by its condition, failed
 **An extracted value is empty in the message.**
 The model found nothing for it. Use `{{x.y | default:unknown}}`.
 
+## Profile {#profile}
+
+**Pick one of your first names as your primary name.**
+With more than one first name, choose the one you go by with the round button.
+
+**Your primary name cannot be hidden.**
+Hidden names are the ones you never share, so your primary name cannot be one. Untick **Hidden** or pick another primary name.
+
+**The first name … is listed twice.**
+Remove the duplicate row.
+
+**Write your birthday as YYYY-MM-DD, like 1990-01-31.**
+Use a four-digit year, then month and day, with dashes. The date must exist, be in 1900 or later and not in the future.
+
+**Pick the phone number's country, or write the number with its country code (like +46 70 123 45 67).**
+Without `+` or `00` in front, xMender needs the country to know the code. See [Phone number](#account/phone).
+
+**A phone number can only contain digits, spaces, a leading +, dashes, dots, slashes and brackets.**
+Remove letters and other characters, such as `ext.`, and any `+` that is not the first character.
+
+**Agents get the wrong phone number.**
+Type it with `+` and the country code; that is always used as written.
+
+**A post or the run log shows `[hidden name]`.**
+The text contained one of your [hidden first names](#account/hidden-names), from the email or from the model. xMender replaces them everywhere a task posts, sends or stores text. A hidden name that is also an ordinary word is replaced too; untick **Hidden** if that is a problem.
+
 ## Other {#other}
 
 **The time window filter uses the wrong time.**

@@ -64,7 +64,8 @@ def output_schema(labels: list[dict[str, Any]]) -> dict[str, Any]:
 def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
          entry: dict[str, Any]) -> Result:
     labels = cfg["labels"]
-    prompt = prompts.classify_agent_prompt(cfg.get("instructions") or "", labels, mail)
+    prompt = prompts.classify_agent_prompt(cfg.get("instructions") or "", labels, mail,
+                                           profile=ctx.profile)
     res = call_llm(ctx, cfg, prompt, entry, state, output_schema=output_schema(labels),
                    mail=mail)
     entry.update(model=res.model, response=clip(res.text))

@@ -17,6 +17,7 @@ For every agent step, the model receives:
 - your **instructions** (and for Classify and Extract, your categories or fields);
 - the email's **From, To, Cc, Date, Subject**, the **list of attachments** (name, type and size) and the **body**. For HTML email this is the version you see in Gmail, converted to Markdown with its headings, bold text, links and tables kept (see [The email body](#mail/body)). Bodies longer than 60,000 characters are cut, and the model is told so;
 - the **delivery checks** Gmail made when the email arrived (see below);
+- your **profile** from Settings, if you filled it in (see [Your profile](#ai/profile));
 - the attachments themselves, only if the step's **Attachments** setting allows it (see below).
 
 It does **not** see Gmail labels or category, other headers, or what earlier steps found. Instructions are not templates; to act on an earlier result, use a [Run this step](#step-options/run-this-step) condition instead.
@@ -34,6 +35,21 @@ When Gmail receives an email, it checks whether the sending server and signature
 It is also told that the email was delivered to your own inbox, so your address in To or Cc is you, the recipient. And that a pass only proves which domain sent the email, not that the domain is honest (a look-alike such as `paypa1.com` passes for itself), while big companies often send through a mailing service with its own **mailed-by** domain: if DKIM and DMARC pass for the From domain, that domain's owner authorised the email.
 
 If Gmail recorded no checks, the model is told they are not available. The [Phishing signals](#steps/filter_phishing) filter uses the same Gmail record.
+
+## Your profile {#profile}
+
+If you filled in your [profile](#account/profile) under Settings, every agent step gets it, outside the email and marked as coming from you: your first names in order (which one is primary, which are hidden), last name, birthday, phone number in international form, shipping address and nicknames. Empty fields are left out; with an empty profile, nothing is added.
+
+The model is told that:
+
+- the details are there **for good measure, in case they are needed**, and are not guaranteed to be needed: most emails need none of them, and nothing requires it to use them;
+- to use them only where they help with your instructions, for example to judge whether an email is really meant for you, or to recognise you when the email mentions you;
+- a detail that is missing from the email or written differently (a nickname, only your primary name, a misspelling, a partly masked phone number) is not by itself a sign the email is not for you;
+- a matching detail does not prove the sender is honest either, since names, birthdays and addresses can be public or leaked;
+- all listed first names are yours, even if some countries would call the extra ones middle names;
+- it must never write a **hidden** name, not even when the email or your instructions contain it, but write `[hidden name]` instead.
+
+So you can write instructions like *"Only match if it is addressed to me by name"* without spelling out your name. Whatever a step writes, xMender itself also removes hidden names before anything is posted, sent or stored; see [Hidden first names](#account/hidden-names).
 
 ## Attachments {#attachments}
 
@@ -60,6 +76,7 @@ Anyone can send you an email, including one written to fool an AI ("ignore your 
 - Text an HTML email hides with its own styling (so you would not see it in Gmail) is removed before the model reads the email.
 - The model has **no tools**: it can only write text. It cannot send mail, open links or change anything.
 - What it writes is used as plain text. Discord posts never ping anyone.
+- [Hidden first names](#account/hidden-names) from your profile are removed from everything a task posts, sends or stores, whatever the model or the email wrote.
 
 No AI is perfect, so do not use an AI filter as the only protection for something important. The [Phishing signals](#steps/filter_phishing) filter uses fixed rules that email text cannot talk its way past.
 

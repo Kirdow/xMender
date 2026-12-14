@@ -15,6 +15,7 @@ from typing import Any, Callable
 
 from .. import llm, prompts
 from ..gmail import Attachment, ParsedEmail, human_size
+from ..profile import Profile
 
 LOG_TEXT_LIMIT = 4000
 
@@ -55,6 +56,13 @@ class RunContext:
     # id -> (display name, target, method)
     http: dict[int, tuple[str, Any, str]] = field(default_factory=dict)
     http_allow_private: bool = False
+    # The user's profile for agent prompts; None when not filled in.
+    profile: Profile | None = None
+
+    def redact(self, text: str) -> str:
+        """`text` without the user's hidden first names. Every step that sends
+        or posts text must pass it through here first."""
+        return self.profile.redact(text) if self.profile else text
 
 
 @dataclass
@@ -273,7 +281,7 @@ def call_llm(
     res = llm.complete(ctx.api_key, model, prompt.system, user, **kwargs)
     if isinstance(entry.get("step"), int):
         state.prompts[entry["step"]] = {
-            "model": res.model, "system": prompt.system, "user": user_text,
+            "model": res.model, "system": prompt.stored_system(), "user": user_text,
             "response": res.text, "attachments": list(sent),
         }
     state.usage.extend((entry["type"], a) for a in res.usage)

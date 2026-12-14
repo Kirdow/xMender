@@ -51,6 +51,12 @@ description: xMender HTTP API, auth and users - FastAPI routers in xmender/api/ 
 - `User.timezone` (IANA) is set from the browser on first sign-in
   (`ensureTimezone()` in `app.js`) and editable in Settings.
   `PUT /api/me/settings` updates only the fields sent.
+- `User.profile`: the operator profile (`services/profile.py`), Fernet-
+  encrypted JSON, NULL when empty. `GET/PUT /api/me/profile`
+  (`api/profile.py`): GET returns `{profile, countries}`, PUT replaces the
+  whole profile (`{}` clears it); `profile.validate` raises `ProfileError`
+  (user-facing, 400). The phone keeps what the user typed (`input`) and the
+  international form agents get (`number`). Never expose it to admins.
 - Self-registration is the `registration_enabled` key in `AppSetting`
   (default `False`), read and written through `get_app_setting` /
   `set_app_setting`.

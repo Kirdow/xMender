@@ -18,7 +18,7 @@ A step that already has a session shows a **session** chip next to **Ask** (or *
 
 The model gets the step exactly as it ran:
 
-- the same system prompt: your instructions, the email and the [delivery checks](#ai/delivery-checks), as in [AI steps](#ai/what-the-model-sees);
+- the same system prompt: your instructions, the email and the [delivery checks](#ai/delivery-checks), as in [AI steps](#ai/what-the-model-sees). If the step got your [profile](#ai/profile), your **current** profile is put back in its place (runs never store it), so an edit since the run shows up here;
 - the attachments the step read, sent again;
 - the step's own reply;
 - then your questions and its earlier answers in this session.
@@ -34,7 +34,7 @@ It is also told that:
 
 If you pick a different model than the one that ran the step, it is told which model wrote the reply and that it answers on that step's behalf.
 
-**What the step saw** on the session page shows the exact system prompt and message the step sent.
+**What the step saw** on the session page shows the exact system prompt and message the step sent, with *[xMender: the operator's profile from Settings was shown here. It is not stored with the run.]* where your profile was. Answers never contain your [hidden first names](#account/hidden-names): they are replaced with `[hidden name]` like everywhere else.
 
 ## The Sessions page {#page}
 

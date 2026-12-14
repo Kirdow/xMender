@@ -5,8 +5,9 @@
 | Data | Kept |
 |---|---|
 | Passwords, App Passwords, API keys, webhook URLs and header values | Encrypted. Never shown again after saving. Your own login password is stored only as a one-way hash. |
+| Your [profile](#account/profile) | Encrypted. Shown only to you, under Settings. xMender does not copy it into run logs or stored prompts (a stored prompt keeps a placeholder where the profile was), though an AI reply may mention details from it. |
 | Processed emails | Sender, recipients, subject, date, the first 300 characters of text, and the **whole message as received** (compressed, including attachments), so [follow-up questions](#sessions) can resend what an AI step read. Mail processed before follow-ups existed has no stored message. |
-| Run logs | What each step did, including AI replies and the messages or bodies that were sent (up to 4,000 characters each). For AI steps also the full prompt sent to the model and its full reply. |
+| Run logs | What each step did, including AI replies and the messages or bodies that were sent (up to 4,000 characters each). For AI steps also the full prompt sent to the model and its full reply. [Hidden first names](#account/hidden-names) are replaced with `[hidden name]` in all of it, except in the copy of the email inside a stored prompt. |
 | Follow-up sessions | Your questions, the answers, and a copy of what the step saw (prompt and reply). |
 | Usage | Tokens and cost per AI call. |
 
@@ -18,9 +19,9 @@ Your inbox itself is opened read-only: xMender never marks, moves, labels or del
 
 | Where | What |
 |---|---|
-| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), Gmail's delivery checks, the body, and attachments if you allowed them). Steps without AI send nothing to Anthropic. For each **follow-up question**: the same again, plus the conversation so far. For each **[Prompt helper](#ai/prompt-helper)** request: the step's instructions and settings, the task's name and step list, and your requests (no email). |
-| Discord | The message your step posts. |
-| HTTP webhooks | The body you wrote, with placeholders filled in. |
+| Anthropic | For each **AI step** only: your instructions and the email (headers listed in [AI steps](#ai/what-the-model-sees), Gmail's delivery checks, the body, and attachments if you allowed them), plus your [profile](#ai/profile) if you filled it in, hidden names included. Steps without AI send nothing to Anthropic. For each **follow-up question**: the same again (with your current profile), plus the conversation so far. For each **[Prompt helper](#ai/prompt-helper)** request: the step's instructions and settings, the task's name and step list, and your requests (no email). |
+| Discord | The message your step posts. Never a [hidden first name](#account/hidden-names). |
+| HTTP webhooks | The body you wrote, with placeholders filled in. Never a hidden first name. |
 | Google | Only the login and mail check for your inbox. |
 
 The page footer shows anyone, signed in or not, which xMender commit the server runs. It contains no account data.

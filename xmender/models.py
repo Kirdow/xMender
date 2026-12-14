@@ -55,6 +55,9 @@ class User(Base):
     default_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     # IANA zone name, filled from the browser on first login; used by time filters.
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Personal details for agent steps (services/profile.py): Fernet-encrypted
+    # JSON, NULL when nothing is filled in.
+    profile: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     def has_admin(self) -> bool:

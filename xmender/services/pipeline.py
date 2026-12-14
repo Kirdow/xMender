@@ -240,8 +240,26 @@ def run_task(
     after; the result's `vars` include them, so they pass down a chain."""
     state = RunState(vars=dict(inherited or {}))
     status = _run_steps(steps, mail, ctx, state, log := [])
+    _redact_records(ctx, log, state)
     return RunResult(status, log, usage=state.usage, vars=state.vars, prompts=state.prompts,
                      posts=state.posts)
+
+
+def _redact_records(ctx: RunContext, log: list[dict[str, Any]], state: RunState) -> None:
+    """Removes the user's hidden first names from everything the poller stores
+    (log text, model replies, dashboard posts). Outbound steps redact what
+    they send themselves; this is the safety net for what is kept."""
+    if ctx.profile is None or not ctx.profile.hidden_names:
+        return
+    for entry in log:
+        for key in ("detail", "response", "warning"):
+            if isinstance(entry.get(key), str):
+                entry[key] = ctx.redact(entry[key])
+    for p in state.prompts.values():
+        p["response"] = ctx.redact(p.get("response") or "")
+    for post in state.posts:
+        post["title"] = ctx.redact(post.get("title") or "")
+        post["body"] = ctx.redact(post.get("body") or "")
 
 
 def _run_steps(

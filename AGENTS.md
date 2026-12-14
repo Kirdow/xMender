@@ -21,6 +21,7 @@ regressions this file does not warn about.
 | Integrations (Gmail, Discord, HTTP, Anthropic key), `poller.py`, `gmail.py`, `discord.py`, `http_hook.py`, masking | `integrations` |
 | `xmender/api/*`, `deps.py`, CSRF/auth/sessions, users, admins, permissions, user settings | `api-auth` |
 | Anything in `xmender/web/static/` (UI, CSS, PWA, screenshots) | `frontend` |
+| Operator profile (`services/profile.py`, `api/profile.py`), hidden-name redaction | `task-engine` + `llm-calls` + `api-auth` |
 | Anything a user can see: labels, limits, defaults, errors, behaviour | `docs-maintenance` |
 
 **User docs are part of every change.** The end-user docs in
@@ -67,12 +68,15 @@ xmender/
   masking.py      mask_email() and key masking for the UI
   bootstrap.py    built-in `admin` account + temp password on stdout
   version.py      git commit of the running instance (build footer)
-  api/            one router per area: auth, users (admin), integrations, tasks, dashboard, sessions
+  api/            one router per area: auth, users (admin), integrations, tasks, dashboard, sessions,
+                  profile (the user's own profile)
   services/       blocking domain logic: gmail, discord, http_hook, llm, pricing, usage, prompts,
                   filters, signals, timewindow, template, pipeline, chains, accounts, poller,
                   followup (follow-up questions about a run's agent step)
                   prompt_help (prompt helper: model rewrites an agent step's instructions)
                   htmltext (email HTML -> Markdown + plain body; used by gmail.parse_email)
+                  profile (personal details for agent prompts; hidden first names redacted
+                  from everything sent or stored)
   services/steps/ one module per step type, REGISTRY in __init__.py
   web/static/     index.html, app.js, style.css, build.js, fonts, icons (no build step)
                   md.js: Discord-style markdown for Dashboard posts

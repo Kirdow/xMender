@@ -38,6 +38,7 @@ There is exactly one copy of the content. Never put documentation text into
 | `services/usage.py`, `pricing.py`, Usage page | `usage.md` |
 | Dashboard posts (`postCard`, `md.js`, `/api/posts`), Inbox deep links | `activity.md#posts` |
 | `api/auth.py`, `api/users.py`, `models.PERMISSIONS`, Settings/Admin pages | `account.md`, `admin.md` |
+| `services/profile.py`, `api/profile.py`, Settings → Profile, hidden-name redaction | `account.md#profile`, `ai.md#profile`, `privacy.md`, `sessions.md`, `steps.md#actions`, `troubleshooting.md#profile` |
 | masking, secrets, CSP, what is stored or sent | `privacy.md` |
 | any new user-facing error text | `troubleshooting.md` (if users can act on it) |
 | `config.Settings` defaults users notice (poll interval, batch size, session days) | `mail.md`, `account.md`, `activity.md` |

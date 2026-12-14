@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Integration, User
 from ..security import decrypt
-from . import gmail, http_hook
+from . import gmail, http_hook, profile
 from .pipeline import RunContext
 
 
@@ -70,4 +70,5 @@ def run_context(db: Session, user: User) -> RunContext:
             for h in rows if h.kind == "http"
         },
         http_allow_private=get_settings().http_allow_private,
+        profile=profile.load(user.profile),
     )

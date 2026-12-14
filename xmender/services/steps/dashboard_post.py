@@ -38,7 +38,8 @@ def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunStat
     warnings: list[str] = []
     parts = {}
     for key in ("title", "body"):
-        parts[key], w = template.render(cfg.get(key) or "", scopes[key == "body"])
+        text, w = template.render(cfg.get(key) or "", scopes[key == "body"])
+        parts[key] = ctx.redact(text)
         warnings += w
     if warnings:
         entry["warning"] = "; ".join(dict.fromkeys(warnings))

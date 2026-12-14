@@ -27,7 +27,7 @@ def _validate(cfg: dict[str, Any], vctx: ValidateContext) -> dict[str, Any]:
 def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
          entry: dict[str, Any]) -> Result:
     title, body = write_text(cfg, mail, ctx, state, entry, dashboard=True)
-    add_post(state, entry, title, body)
+    add_post(state, entry, ctx.redact(title) if title else None, ctx.redact(body))
     return Result(outcome="sent", detail="posted to the Dashboard")
 
 

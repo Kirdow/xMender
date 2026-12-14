@@ -130,7 +130,8 @@ def coerce(ftype: str, v: Any) -> Any:
 def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
          entry: dict[str, Any]) -> Result:
     fields = cfg["fields"]
-    prompt = prompts.extract_agent_prompt(cfg.get("instructions") or "", fields, mail)
+    prompt = prompts.extract_agent_prompt(cfg.get("instructions") or "", fields, mail,
+                                          profile=ctx.profile)
     res = call_llm(ctx, cfg, prompt, entry, state, output_schema=output_schema(fields),
                    mail=mail)
     entry.update(model=res.model, response=clip(res.text))

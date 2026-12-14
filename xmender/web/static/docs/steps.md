@@ -218,6 +218,8 @@ The values are checked and converted by xMender even when the model already foll
 
 Actions send something out, or post it to your own [Dashboard](#activity/posts). Their log outcome is **sent**.
 
+If your profile has [hidden first names](#account/hidden-names), every action replaces them with `[hidden name]` in the title, text, footer and body it sends or posts, including names that come from the email through placeholders.
+
 ### Webhook (Agent) {#webhook_agent}
 
 An AI model writes a Discord notification about the email, following your instructions.

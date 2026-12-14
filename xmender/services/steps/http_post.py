@@ -85,6 +85,16 @@ def _render_json(node: Any, scope: dict[str, dict[str, Any]], warnings: list[str
     return node
 
 
+def _redact_json(node: Any, ctx: RunContext) -> Any:
+    if isinstance(node, str):
+        return ctx.redact(node)
+    if isinstance(node, list):
+        return [_redact_json(v, ctx) for v in node]
+    if isinstance(node, dict):
+        return {ctx.redact(k): _redact_json(v, ctx) for k, v in node.items()}
+    return node
+
+
 def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunState,
          entry: dict[str, Any]) -> Result:
     hook = ctx.http.get(cfg.get("http_integration_id"))
@@ -95,9 +105,10 @@ def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunStat
     warnings: list[str] = []
     if cfg.get("mode") == "text":
         body, warnings = template.render(cfg["body"], scope)
+        body = ctx.redact(body)
         preview = body
     else:
-        body = _render_json(json.loads(cfg["body"]), scope, warnings)
+        body = _redact_json(_render_json(json.loads(cfg["body"]), scope, warnings), ctx)
         preview = json.dumps(body, ensure_ascii=False, indent=1)
     if warnings:
         entry["warning"] = "; ".join(dict.fromkeys(warnings))

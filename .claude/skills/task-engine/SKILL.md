@@ -83,11 +83,26 @@ Each step appends a log entry to `TaskRun.log` with these fields: `step`,
 
 `call_llm` also stores the step's full prompt and reply in
 `RunState.prompts[step]` (`{model, system, user, response, attachments}`;
-`user` is the text part, attachments are names). `RunResult.prompts` is
+`user` is the text part, attachments are names; `system` is
+`Prompt.stored_system()`, with the profile swapped for `PROFILE_MARKER`). `RunResult.prompts` is
 written by the poller as `StepPrompt` rows next to the `TaskRun`; follow-up
 sessions (`llm-calls` skill) replay them. `GET /api/emails` adds per run
 `ask_steps` (`followup.can_follow_up`: uses_llm and not skipped) and
 `sessions` ([{id, step}]).
+
+## Operator profile and hidden names (`services/profile.py`)
+
+`RunContext.profile` (loaded by `accounts.run_context` from the encrypted
+`User.profile`; None when empty) goes to every agent prompt builder
+(`profile=ctx.profile`). Hidden first names must never leave or be stored:
+- Every step that sends or posts text passes it through `ctx.redact()` first
+  (Discord title/description/footer/`thread_name` incl. the subject, HTTP
+  JSON strings and keys or text body, dashboard post title/body).
+- `pipeline._redact_records` (end of `run_task`) is the safety net for what
+  the poller stores: log `detail`/`response`/`warning`, prompt `response`s,
+  `RunState.posts`. Step `vars` are not redacted (in memory only).
+- Redaction is whole-word, case- and accent-insensitive (matched on NFD
+  text), with an optional genitive `s`; replacement `[hidden name]`.
 
 ## Task chains (`services/chains.py`)
 
@@ -123,8 +138,11 @@ sessions (`llm-calls` skill) replay them. `GET /api/emails` adds per run
    engine adds it. `run` raises a domain error (`StepError`, `LLMError`, ...)
    on failure; filters return `Result(matched=...)`, others
    `Result(outcome="pass" | "sent", vars=...)`.
-2. If it uses the LLM: a prompt builder in `services/prompts.py`, called via
+2. If it uses the LLM: a prompt builder in `services/prompts.py` that takes
+   `profile=` and returns `Prompt(..., profile_block=)`, called via
    `steps.base.call_llm` (records usage). Load the `llm-calls` skill first.
+   If it sends or posts text: pass every outgoing string through
+   `ctx.redact()` (see above).
 3. In `app.js`: `STEP_DEFAULTS`, `STEP_FORMS`, `STEP_NAME_BASE`, and
    `STEP_OUTPUTS` if it has outputs. Colours follow the group automatically.
    Load the `frontend` skill for UI rules.

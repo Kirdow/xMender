@@ -1217,3 +1217,172 @@ def test_prompt_helper_build_and_propose(monkeypatch):
         '{"instructions": "' + "a" * 8001 + '", "notes": ""}', "end_turn", "m"))
     p = prompt_help.propose("k", "m", "filter_agent", {}, "T", [], 0, "x", None, [], "y")
     assert p.too_long
+
+
+# --- operator profile ---
+
+def _profile(**kw):
+    from xmender.services import profile
+    raw = {"first_names": [{"name": "John"}, {"name": "Ralf", "primary": True}, {"name": "Björn", "hidden": True}],
+           "last_name": "Doe", "birthday": "1990-01-31", "phone": {"country": "SE", "input": "070-123 45 67"},
+           "address": {"line1": "Storgatan 1", "postal_code": "123 45", "city": "Stockholm", "country": "SE"},
+           "nicknames": "Johnny"}
+    raw.update(kw)
+    return profile.Profile(profile.validate(raw))
+
+
+def test_profile_validate():
+    from datetime import date
+
+    from xmender.services import profile
+
+    d = _profile().data
+    assert [n["name"] for n in d["first_names"]] == ["John", "Ralf", "Björn"]
+    assert d["phone"] == {"country": "SE", "input": "070-123 45 67", "number": "+46701234567"}
+    assert d["address"]["region"] == "" and d["address"]["country"] == "SE"
+    # a single name is primary on its own; with several, exactly one must be
+    one = profile.validate({"first_names": [{"name": " John  "}, {"name": ""}]})
+    assert one["first_names"] == [{"name": "John", "primary": True, "hidden": False}]
+    bad = [
+        ({"first_names": [{"name": "A"}, {"name": "B"}]}, "primary name"),
+        ({"first_names": [{"name": "A", "primary": True, "hidden": True}]}, "cannot be hidden"),
+        ({"first_names": [{"name": "A", "primary": True}, {"name": "a"}]}, "listed twice"),
+        ({"first_names": [{"name": f"N{i}"} for i in range(11)]}, "At most 10"),
+        ({"birthday": "31/01/1990"}, "YYYY-MM-DD"),
+        ({"birthday": "1990-02-30"}, "YYYY-MM-DD"),
+        ({"birthday": "2030-01-01"}, "future"),
+        ({"phone": {"input": "070 123"}}, "country"),
+        ({"phone": {"country": "SE", "input": "070 abc"}}, "only contain"),
+        ({"phone": {"country": "XX", "input": "+46 70"}}, "Unknown country"),
+        ({"last_name": "x" * 129}, "too long"),
+        ({"nicknames": "x" * 1001}, "too long"),
+    ]
+    for raw, msg in bad:
+        with pytest.raises(profile.ProfileError, match=msg):
+            profile.validate(raw, today=date(2026, 12, 14))
+    # empty profiles are not stored and give agents nothing
+    assert profile.dump(profile.empty()) is None and profile.load(None) is None
+    stored = profile.dump(_profile().data)
+    assert "Storgatan" not in stored and profile.load(stored).data == _profile().data
+
+
+@pytest.mark.parametrize("raw,country,want", [
+    ("070-123 45 67", "SE", "+46701234567"),
+    ("+46 70 123 45 67", "US", "+46701234567"),
+    ("0046 70 123 45 67", None, "+46701234567"),
+    ("46 70 123 45 67", "SE", "+46701234567"),
+    ("+46 (0)70 123 45 67", None, "+46701234567"),
+    ("(555) 123-4567", "US", "+15551234567"),
+    ("1 555 123 4567", "US", "+15551234567"),
+    ("06 1234567", "IT", "+39061234567"),
+    ("06 30 123 4567", "HU", "+36301234567"),
+    ("8 912 345-67-89", "RU", "+79123456789"),
+    ("030/1234567", "DE", "+49301234567"),
+    ("", "SE", ""),
+])
+def test_profile_phone(raw, country, want):
+    from xmender.services import profile
+    assert profile.normalize_phone(raw, country) == want
+
+
+def test_profile_redact():
+    p = _profile(first_names=[{"name": "John", "primary": True}, {"name": "Ralf", "hidden": True},
+                              {"name": "Bjorn", "hidden": True}, {"name": "Karl-Åke", "hidden": True}])
+    assert p.hidden_names == ["Ralf", "Bjorn", "Karl-Åke"]
+    text = ("Hi RALF, Ralf's and Ralfs order for ralf.doe@x.se; Ralfie stays. Björn BJÖRN "
+            "Björn stay hidden; Åbjörn and Björnsson do not. Karl Ake, karl-åke. John stays.")
+    out = p.redact(text)
+    assert "ralf" not in out.lower().replace("ralfie", "") and "Ralfie stays" in out
+    assert out.count("[hidden name]") == 9 and "Åbjörn and Björnsson" in out and "John stays" in out
+    untouched = "Nothing here: åäö é"
+    assert p.redact(untouched) is untouched
+    assert _profile(first_names=[{"name": "John"}]).redact("Ralf") == "Ralf"
+
+
+def test_profile_in_agent_prompts(monkeypatch):
+    p = _profile()
+    mail = make_mail(subject="Order for Björn")
+    for build in (lambda **kw: prompts.filter_agent_prompt("x", mail, **kw),
+                  lambda **kw: prompts.webhook_agent_prompt("x", mail, 100, **kw),
+                  lambda **kw: prompts.dashboard_agent_prompt("x", mail, 100, **kw),
+                  lambda **kw: prompts.extract_agent_prompt("x", [{"name": "a", "type": "string"}], mail, **kw),
+                  lambda **kw: prompts.classify_agent_prompt("x", [{"name": "a"}], mail, **kw)):
+        with_p, without = build(profile=p), build()
+        assert "OPERATOR PROFILE" not in without.system and without.profile_block == ""
+        s = with_p.system
+        assert "for good measure, in case they are needed" in s and "not guaranteed to be needed" in s
+        assert "Ralf (primary: the name they go by), Björn (hidden)" in s and "+46701234567 (Sweden)" in s
+        assert "Storgatan 1, 123 45 Stockholm, Sweden" in s and "HIDDEN FIRST NAMES" in s
+        # the profile comes before the operator's instructions and the email
+        assert s.index("SECURITY RULES") < s.index("OPERATOR PROFILE") < s.rindex("<user_instructions_") < s.rindex("<email_")
+        stored = with_p.stored_system()
+        assert prompts.PROFILE_MARKER in stored and "Storgatan" not in stored and "Order for Björn" in stored
+    # an email quoting the marker cannot pose as the profile's place
+    quoting = make_mail(body="see " + prompts.PROFILE_MARKER)
+    assert prompts.filter_agent_prompt("x", quoting, profile=p).stored_system().count(prompts.PROFILE_MARKER) == 1
+    assert prompts.PROFILE_MARKER not in prompts.filter_agent_prompt("x", quoting).stored_system()
+    # nothing hidden: no hidden-name rule
+    assert "HIDDEN" not in _profile(first_names=[{"name": "John"}]).prompt_block("n")
+
+
+def test_hidden_names_never_leave(monkeypatch):
+    from xmender.services import http_hook as hh
+
+    sent, hooks = [], []
+    monkeypatch.setattr(discord, "send_embed", lambda url, **kw: sent.append(kw))
+    monkeypatch.setattr(hh, "send", lambda target, **kw: hooks.append(kw) or 200)
+    systems = []
+
+    def fake(key, model, system, user, **kw):
+        systems.append(system)
+        return llm.LLMResult("Title: For Björn\n\nBjörn's parcel is here", "end_turn", model)
+
+    monkeypatch.setattr(llm, "complete", fake)
+    steps = pipeline.validate_steps([
+        {"type": "filter_agent", "config": {"instructions": "x"}},
+        {"type": "webhook_agent", "config": {"instructions": "x", "discord_integration_id": 7, "title_mode": "generate"}},
+        {"type": "template_post", "config": {"discord_integration_id": 7, "title": "{{email.subject}}",
+                                             "body": "{{email.body}}", "footer": "{{email.from_name}}"}},
+        {"type": "dashboard_post", "config": {"title": "{{email.subject}}", "body": "{{email.body}}"}},
+        {"type": "dashboard_agent", "config": {"instructions": "x"}},
+        {"type": "http_post", "config": {"http_integration_id": 3, "body": '{"björn": "{{email.subject}}", "b": ["{{email.body}}"]}'}},
+        {"type": "http_post", "config": {"http_integration_id": 3, "mode": "text", "body": "{{email.body}}"}},
+    ], discord_ids={7}, model_ids=None, http_ids={3})
+    steps[0]["on_no_match"] = "continue"
+    ctx = pipeline.RunContext("k", "m", discord={7: ("A", "https://a")},
+                              http={3: ("H", hh.Target("https://x.example/"), "POST")}, profile=_profile())
+    mail = make_mail(sender="Björn Doe <bjorn@x.se>", subject="Björn: your parcel", body="Dear BJÖRN Doe")
+    res = pipeline.run_task(steps, mail, ctx)
+    assert res.status == "completed" and len(sent) == 2 and len(hooks) == 2 and len(res.posts) == 2
+    for text in (repr(sent), repr(hooks), repr(res.posts), repr(res.log),
+                 repr([p["response"] for p in res.prompts.values()])):
+        assert "Björn" not in text and "BJÖRN" not in text, text
+    assert sent[0]["title"] == "For [hidden name]" and sent[0]["footer"] == "Subject: [hidden name]: your parcel"
+    assert sent[1]["thread_name"] == "[hidden name]: your parcel" and sent[1]["footer"] == "[hidden name] Doe"
+    assert hooks[0]["body"] == {"[hidden name]": "[hidden name]: your parcel", "b": ["Dear [hidden name] Doe"]}
+    assert hooks[1]["body"] == "Dear [hidden name] Doe"
+    # the model saw the hidden name and the email as-is; the stored prompt has no profile
+    assert "Björn (hidden)" in systems[0] and "Dear BJÖRN Doe" in systems[0]
+    assert all(prompts.PROFILE_MARKER in p["system"] and "Björn (hidden)" not in p["system"]
+               for p in res.prompts.values())
+
+
+def test_followup_reattaches_profile(monkeypatch):
+    from xmender.services import followup
+
+    p = _profile()
+    prompt = prompts.filter_agent_prompt("x", make_mail(), profile=p)
+    ctx = {"full": True, "system": prompt.stored_system(), "user": "U", "response": "r", "model": "a",
+           "attachments": []}
+    system, *_ = followup.build(ctx, [], "why?", "a", "n", None, p)
+    assert prompts.PROFILE_MARKER not in system and "Ralf (primary" in system
+    assert "current profile" in system and "HIDDEN FIRST NAMES" in system
+    system, *_ = followup.build(ctx, [], "why?", "a", "n", None, None)
+    assert prompts.PROFILE_MARKER not in system and "cleared since" in system
+    # prompts without a profile stay as they were
+    plain = {**ctx, "system": prompts.filter_agent_prompt("x", make_mail()).stored_system()}
+    assert "profile" not in followup.build(plain, [], "q", "a", "n", None, p)[0].split("FOLLOW-UP MODE")[0].lower()
+    # answers never contain hidden names
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: llm.LLMResult("Björn matched", "end_turn", "a"))
+    answer, _ = followup.ask("k", "a", ctx, [], "why?", "n", None, p)
+    assert answer.text == "[hidden name] matched"

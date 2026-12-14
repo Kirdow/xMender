@@ -70,7 +70,7 @@ def write_text(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: R
     build = prompts.dashboard_agent_prompt if dashboard else prompts.webhook_agent_prompt
     prompt = build(
         cfg["instructions"], mail, WEBHOOK_TEXT_TARGET,
-        title_chars=TITLE_TARGET if mode == "generate" else None,
+        title_chars=TITLE_TARGET if mode == "generate" else None, profile=ctx.profile,
     )
     res = call_llm(ctx, cfg, prompt, entry, state, mail=mail)
     entry.update(model=res.model, response=clip(res.text))
@@ -99,12 +99,13 @@ def _run(cfg: dict[str, Any], mail: ParsedEmail, ctx: RunContext, state: RunStat
         raise discord.DiscordError("The Discord webhook for this step was removed.")
     title, body = write_text(cfg, mail, ctx, state, entry)
     name, url = hook
+    subject = ctx.redact(mail.subject)
     discord.send_embed(
         url,
-        title=title,
-        description=body,
-        footer=f"Subject: {mail.subject}" if mail.subject else None,
-        thread_name=mail.subject or None,
+        title=ctx.redact(title) if title else None,
+        description=ctx.redact(body),
+        footer=f"Subject: {subject}" if subject else None,
+        thread_name=subject or None,
     )
     return Result(outcome="sent", detail=f"posted to {name}")
 

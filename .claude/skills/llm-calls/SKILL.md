@@ -61,6 +61,16 @@ signatures, model IDs and parameters drift; verify rather than recall.
   `mx.google.com` Authentication-Results only), outside the untrusted tags,
   plus a note that the operator is the recipient. Docs: `ai.md#delivery-checks`.
 
+- The operator profile (`profile.Profile.prompt_block`, via
+  `prompts.profile_section`) sits right after the security rules, in
+  `<operator_profile_{nonce}>` tags, marked trusted and "for good measure,
+  in case they are needed ... not guaranteed to be needed" (the user asked
+  for that wording; keep it). It names primary/hidden first names; with
+  hidden names a rule forbids writing them (`[hidden name]` instead). Every
+  builder takes `profile=` and sets `Prompt.profile_block`; stored prompts use
+  `Prompt.stored_system()` (`PROFILE_MARKER` instead of the block), so no
+  profile data is saved with runs. Docs: `ai.md#profile`, `account.md#profile`.
+
 ## Follow-up sessions (`services/followup.py`, `api/sessions.py`)
 
 - Replays the step: original system prompt + a `FOLLOW-UP MODE` section
@@ -70,6 +80,9 @@ signatures, model IDs and parameters drift; verify rather than recall.
   assistant turn (stored reply), earlier Q/A, new question. Questions are
   wrapped in `<operator_followup_{nonce}>` (per-session nonce, stripped from
   content). `llm.complete(..., history=)` sends the earlier turns.
+- `_with_profile` puts the user's **current** profile where
+  `PROFILE_MARKER` is (or a "cleared since" note); answers are passed
+  through `Profile.redact` before they are stored.
 - Runs without a `StepPrompt` (older mail) get `_legacy_system`: subject,
   sender, snippet, logged reply, and a statement that the rest is missing.
 - `FollowupSession.context` is a snapshot, so sessions survive deletion of
@@ -83,6 +96,9 @@ signatures, model IDs and parameters drift; verify rather than recall.
   step's instructions. Stateless: each call sends original, latest proposal
   (`draft`), earlier requests and the new request in one user turn; nothing
   is stored. No email is ever sent.
+- `PROFILE_NOTE` (added to every step's "enforced" list) tells the helper
+  that the step's model may get the operator profile, so it does not write
+  personal details into instructions.
 - `STEP_INFO` per agent step type: instruction limit (must match the step's
   `validate_instructions` limit), role, and what xMender's own prompt already
   enforces. Adding an agent step type with instructions: add it here too.

@@ -2053,6 +2053,8 @@ async function viewSettings(main) {
     h('div', { class: 'card' },
       field('Your time zone', tz, `Used by time-window filters unless a step sets its own. Your browser reports ${browserZone()}.`),
       tzBtn),
+    h('h2', {}, h('span', { class: 'dot lime' }), 'Profile'),
+    profileCard(),
     h('h2', {}, h('span', { class: 'dot' }), 'Password'),
     h('div', { class: 'card' }, field('Current password', cur), h('div', { class: 'grid-2' }, field('New password', pw, 'At least 10 characters.'), field('Repeat', pw2)), pwBtn));
 
@@ -2077,6 +2079,112 @@ async function viewSettings(main) {
       h('div', { class: 'btn-row' }, save, h('button', { class: 'ghost', onclick: () => drawModels(true) }, icon(ICONS.refresh), 'Reload list')));
   }
   drawModels(false);
+}
+
+// Personal details agent steps get for good measure (Settings → Profile).
+function profileCard() {
+  const box = h('div', { class: 'card' }, h('div', { class: 'muted small' }, 'Loading profile…'));
+  api('GET', '/api/me/profile')
+    .then((r) => drawProfile(box, r.profile, r.countries))
+    .catch((e) => box.replaceChildren(h('p', { class: 'error-box' }, e.message)));
+  return box;
+}
+
+function countrySelect(countries, value, withDial, onchange) {
+  const sel = h('select', { onchange: (e) => onchange(e.target.value) },
+    h('option', { value: '' }, '(none)'),
+    countries.map((c) => h('option', { value: c.code }, withDial ? `${c.name} (+${c.dial})` : c.name)));
+  sel.value = value || '';
+  return sel;
+}
+
+function drawProfile(box, saved, countries) {
+  const p = JSON.parse(JSON.stringify(saved));
+  const byCode = Object.fromEntries(countries.map((c) => [c.code, c]));
+  if (!p.phone.country && !p.phone.input) {
+    const region = (navigator.language || '').split('-')[1];
+    if (region && byCode[region.toUpperCase()]) p.phone.country = region.toUpperCase();
+  }
+  const text = (obj, key, attrs) => h('input', { type: 'text', value: obj[key] || '', ...attrs,
+    oninput: (e) => { obj[key] = e.target.value; } });
+
+  const names = h('div', { class: 'field-rows' });
+  const drawNames = (focus) => {
+    names.replaceChildren(
+      p.first_names.length ? h('div', { class: 'name-row head' }, h('span', {}, 'Primary'), h('span', {}, 'First name'), h('span', {}, ''), h('span', {}), h('span', {})) : null,
+      ...p.first_names.map((n, i) => h('div', { class: 'name-row' },
+        h('label', { class: 'check', title: 'Primary: the name you go by' },
+          h('input', { type: 'radio', name: 'profile-primary', checked: n.primary, 'aria-label': 'Primary name',
+            onchange: () => { p.first_names.forEach((x) => { x.primary = x === n; }); n.hidden = false; drawNames(); } })),
+        h('input', { type: 'text', value: n.name, maxlength: 64, placeholder: i ? 'Ralf' : 'John', 'aria-label': 'First name',
+          oninput: (e) => { n.name = e.target.value; } }),
+        h('label', { class: 'check', title: n.primary ? 'Your primary name cannot be hidden.' : 'Used only to recognise you; never posted, sent or stored by a task.' },
+          h('input', { type: 'checkbox', checked: n.hidden, disabled: n.primary, onchange: (e) => { n.hidden = e.target.checked; } }), 'Hidden'),
+        i ? h('button', { type: 'button', class: 'ghost small', title: 'Move up', 'aria-label': 'Move up',
+          onclick: () => { p.first_names.splice(i - 1, 0, ...p.first_names.splice(i, 1)); drawNames(); } }, '↑') : h('span', {}),
+        h('button', { type: 'button', class: 'ghost small', title: 'Remove name', 'aria-label': 'Remove name',
+          onclick: () => {
+            p.first_names.splice(i, 1);
+            if (n.primary && p.first_names.length) { p.first_names[0].primary = true; p.first_names[0].hidden = false; }
+            drawNames();
+          } }, '✕'))));
+    if (focus) { const all = names.querySelectorAll('input[type=text]'); if (all.length) all[all.length - 1].focus(); }
+  };
+  drawNames();
+  const addName = h('button', { type: 'button', class: 'small', onclick: () => {
+    if (p.first_names.length >= 10) { toast('At most 10 first names.', 'err'); return; }
+    p.first_names.push({ name: '', primary: !p.first_names.length, hidden: false });
+    drawNames(true);
+  } }, '+ Add first name');
+
+  const agentsSee = p.phone.number ? (() => {
+    const c = byCode[p.phone.country];
+    const n = p.phone.number;
+    return c && n.startsWith('+' + c.dial) ? `+${c.dial} ${n.slice(c.dial.length + 1)}` : n;
+  })() : null;
+
+  const save = h('button', { class: 'primary', onclick: () => withBusy(save, async () => {
+    try {
+      const r = await api('PUT', '/api/me/profile', p);
+      drawProfile(box, r.profile, countries);
+      toast('Profile saved.', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  }) }, 'Save profile');
+  const clear = h('button', { class: 'danger', onclick: async () => {
+    if (!await confirmDialog('Clear profile?', 'All details on this card are deleted, and agent steps stop getting them.', 'Clear', true)) return;
+    try {
+      const r = await api('PUT', '/api/me/profile', {});
+      drawProfile(box, r.profile, countries);
+      toast('Profile cleared.', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  } }, 'Clear');
+
+  box.replaceChildren(
+    h('p', { class: 'small muted gap' }, 'Optional. Agent steps get these details for good measure, for example to tell whether an email is really meant for you; they are told none of it is required. Fill in only what you are happy to send to Anthropic with every AI step. ',
+      docsLink('account/profile', 'How the profile is used')),
+    field('First names', h('div', {}, names, addName),
+      'In registered order. Primary is the name you go by. Hidden names are used only to recognise you: a task never posts, sends or stores them, even when the email contains them.'),
+    h('div', { class: 'grid-2' },
+      field('Last name', text(p, 'last_name', { maxlength: 128, placeholder: 'Doe', autocomplete: 'family-name' })),
+      field('Birthday', text(p, 'birthday', { maxlength: 10, placeholder: 'YYYY-MM-DD', autocomplete: 'bday' }))),
+    field('Phone number', h('div', { class: 'grid-phone' },
+      countrySelect(countries, p.phone.country, true, (v) => { p.phone.country = v; }),
+      text(p.phone, 'input', { maxlength: 40, placeholder: '070-123 45 67', inputmode: 'tel', autocomplete: 'tel', 'aria-label': 'Phone number' })),
+      agentsSee ? `Agents get ${agentsSee}.` : 'The country sets the code. Type the number with or without it: 070-123 45 67 or +46 70 123 45 67.'),
+    h('label', {}, 'Shipping address'),
+    h('div', { class: 'grid-2' },
+      field('Address line 1', text(p.address, 'line1', { maxlength: 200, autocomplete: 'address-line1' })),
+      field('Address line 2', text(p.address, 'line2', { maxlength: 200, autocomplete: 'address-line2' }))),
+    h('div', { class: 'grid-2' },
+      field('Postal code', text(p.address, 'postal_code', { maxlength: 200, autocomplete: 'postal-code' })),
+      field('City', text(p.address, 'city', { maxlength: 200, autocomplete: 'address-level2' }))),
+    h('div', { class: 'grid-2' },
+      field('State or region', text(p.address, 'region', { maxlength: 200, autocomplete: 'address-level1' })),
+      field('Country', countrySelect(countries, p.address.country, false, (v) => { p.address.country = v; }))),
+    field('Nicknames', h('textarea', { class: 'short', maxlength: 1000, placeholder: 'Johnny, JD',
+      value: p.nicknames || '', oninput: (e) => { p.nicknames = e.target.value; } }),
+    'Other names people use for you, in your own words.'),
+    h('div', { class: 'btn-row' }, save, clear));
 }
 
 // ── Usage ───────────────────────────────────────────────────────────────────

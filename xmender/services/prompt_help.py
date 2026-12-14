@@ -91,6 +91,14 @@ STEP_INFO: dict[str, dict[str, Any]] = {
     },
 }
 
+# Said for every step: the step's model may get the operator's profile.
+PROFILE_NOTE = (
+    "If the operator has filled in their profile in Settings (names, birthday, phone, shipping "
+    "address, nicknames), the step's model gets it for good measure, so instructions can say "
+    "\"addressed to me\" or \"my address\" without spelling the details out. Do not write "
+    "personal details into the instructions unless the operator's request contains them."
+)
+
 _TITLE_MODES = {
     "generate": "the model also writes a short embed title (handled separately)",
     "template": "the embed title comes from a template (not from these instructions)",
@@ -175,7 +183,7 @@ def build(
     info = STEP_INFO[step_type]
     label = REGISTRY[step_type].label
     n = secrets.token_hex(8)
-    enforced = "\n".join(f"- {e}" for e in info["enforced"])
+    enforced = "\n".join(f"- {e}" for e in [*info["enforced"], PROFILE_NOTE])
     settings = _settings(step_type, cfg, n)
     context = "\n".join([*_task_lines(task_name, steps, index, n),
                          *(["This step's other settings:", *settings] if settings else [])])

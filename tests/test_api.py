@@ -277,6 +277,63 @@ def test_my_settings_partial_update(admin):
     assert admin.get("/api/auth/state").json()["user"]["timezone"] == "Europe/Stockholm"
 
 
+def test_profile(admin, monkeypatch):
+    from email.message import EmailMessage
+
+    from xmender.db import session_scope
+    from xmender.models import StepPrompt, User
+    from xmender.services import poller, prompts
+
+    r = admin.get("/api/me/profile").json()
+    assert r["profile"]["first_names"] == [] and r["profile"]["phone"]["number"] == ""
+    assert {"code": "SE", "name": "Sweden", "dial": "46"} in r["countries"]
+    body = {"first_names": [{"name": "John", "primary": True}, {"name": "Ralf", "hidden": True}],
+            "last_name": "Doe", "birthday": "1990-01-31", "phone": {"country": "SE", "input": "070-123 45 67"},
+            "address": {"line1": "Storgatan 1", "city": "Stockholm", "country": "SE"}, "nicknames": "JD"}
+    r = admin.put("/api/me/profile", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["profile"]["phone"] == {"country": "SE", "input": "070-123 45 67", "number": "+46701234567"}
+    assert admin.get("/api/me/profile").json()["profile"] == r.json()["profile"]
+    bad = admin.put("/api/me/profile", json={**body, "birthday": "1990-13-01"})
+    assert bad.status_code == 400 and "YYYY-MM-DD" in bad.json()["detail"]
+    assert admin.get("/api/me/profile").json()["profile"]["birthday"] == "1990-01-31"
+    with session_scope() as db:  # stored encrypted
+        stored = db.query(User).filter_by(is_root=True).one().profile
+        assert stored and "Storgatan" not in stored and "Ralf" not in stored
+
+    # A task run: the model gets the profile, nothing sent or stored has the hidden name.
+    msg = EmailMessage()
+    msg["From"] = "Post <post@shop.com>"
+    msg["To"] = "me@gmail.com"
+    msg["Subject"] = "Parcel for Ralf"
+    msg.set_content("Dear John Ralf Doe, your parcel is here.")
+    gid = admin.get("/api/integrations").json()["gmail"][0]["id"]
+    monkeypatch.setattr(gmail, "fetch_new", lambda acct, v, last, limit: gmail.FetchResult(
+        uidvalidity=5, last_uid=last, messages=[(150, msg.as_bytes())]))
+    monkeypatch.setattr(llm, "list_models", lambda key, refresh=False: [llm.ModelInfo("claude-opus-5-5", "Claude Opus 5.5", 128000)])
+    systems = []
+    monkeypatch.setattr(llm, "complete", lambda key, model, s, u, **kw: systems.append(s) or llm.LLMResult(
+        "Parcel for John Ralf Doe", "end_turn", model))
+    sent = []
+    monkeypatch.setattr(discord, "send_embed", lambda url, **kw: sent.append(kw))
+    assert poller.poll_integration(gid)["runs"] >= 1
+    assert "Ralf (hidden)" in systems[0] and "for good measure" in systems[0]
+    assert sent[0]["description"] == "Parcel for John [hidden name] Doe"
+    assert sent[0]["footer"] == "Subject: Parcel for [hidden name]"
+    run = next(m for m in admin.get("/api/emails").json()["emails"] if m["subject"] == "Parcel for Ralf")["runs"][0]
+    assert "Ralf" not in str(run["log"])
+    with session_scope() as db:
+        sp = db.query(StepPrompt).filter_by(task_run_id=run["id"]).one()
+        assert prompts.PROFILE_MARKER in sp.system and "Storgatan" not in sp.system
+        assert "Ralf" not in sp.response
+
+    # clearing removes it; later tests run without a profile
+    r = admin.put("/api/me/profile", json={})
+    assert r.status_code == 200 and r.json()["profile"]["first_names"] == []
+    with session_scope() as db:
+        assert db.query(User).filter_by(is_root=True).one().profile is None
+
+
 def test_poller_passes_sender_history(admin, monkeypatch):
     from email.message import EmailMessage
 
